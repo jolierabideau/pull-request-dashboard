@@ -100,7 +100,7 @@ describe('lastReviewerActivity', () => {
   it('counts the newest comment on an unresolved native thread', () => {
     expect(lastReviewerActivity(pr({
       threads: [{
-        isResolved: false, lastCommentAuthor: 'lyonsil',
+        isResolved: false, startedBy: 'lyonsil', lastCommentAuthor: 'lyonsil',
         lastCommentAt: '2026-09-11T10:00:00Z',
       }],
     }), cfg)).toEqual({ at: '2026-09-11T10:00:00Z', who: 'lyonsil' });
@@ -109,7 +109,7 @@ describe('lastReviewerActivity', () => {
   it('ignores resolved native threads', () => {
     expect(lastReviewerActivity(pr({
       threads: [{
-        isResolved: true, lastCommentAuthor: 'lyonsil',
+        isResolved: true, startedBy: 'lyonsil', lastCommentAuthor: 'lyonsil',
         lastCommentAt: '2026-09-11T10:00:00Z',
       }],
     }), cfg)).toBeNull();

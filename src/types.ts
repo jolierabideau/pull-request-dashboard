@@ -34,6 +34,8 @@ export interface CommitInput {
 
 export interface ThreadInput {
   isResolved: boolean;
+  /** Login of whoever wrote the thread's first comment; null when not known. */
+  startedBy: string | null;
   lastCommentAuthor: string;
   lastCommentAt: string;
 }

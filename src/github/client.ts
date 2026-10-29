@@ -43,6 +43,7 @@ export function mapPullRequest(node: GqlNode): PrInput {
         return last
           ? {
               isResolved: t.isResolved,
+              startedBy: t.opener?.nodes?.[0]?.author?.login ?? null,
               lastCommentAuthor: last.author?.login ?? 'unknown',
               lastCommentAt: last.createdAt,
             }

@@ -126,6 +126,29 @@ describe('mapPullRequest — author and update time', () => {
   });
 });
 
+describe('mapPullRequest — review threads', () => {
+  const threadNode = (opener: unknown) => ({
+    ...baseNode,
+    reviewThreads: { nodes: [{
+      isResolved: false,
+      opener,
+      comments: { nodes: [{ createdAt: '2026-09-08T00:00:00Z', author: { login: 'alice' } }] },
+    }] },
+  });
+
+  it('maps who started the thread and who spoke last', () => {
+    const pr = mapPullRequest(threadNode({ nodes: [{ author: { login: 'bob' } }] }));
+    expect(pr.threads).toEqual([{
+      isResolved: false, startedBy: 'bob',
+      lastCommentAuthor: 'alice', lastCommentAt: '2026-09-08T00:00:00Z',
+    }]);
+  });
+
+  it('leaves the opener unknown when it is missing', () => {
+    expect(mapPullRequest(threadNode(undefined)).threads[0]?.startedBy).toBeNull();
+  });
+});
+
 describe('fetchReviewingPrs', () => {
   const cfg: Config = {
     repoPath: '/tmp', owner: 'paranext', name: 'paranext-core',

@@ -212,7 +212,13 @@ export function createPoller(cfg: Config, store: Store): Poller {
 
       await attachVerdicts(next, prs, store);
       if (superseded()) return;
-      sendNotifications(next, store, cfg, record);
+      const lists = seedNames(cfg);
+      sendNotifications(next, store, cfg, record, {
+        own: !store.isSeeded(lists.own),
+        reviewing: !store.isSeeded(lists.reviewing),
+      });
+      store.markSeeded(lists.own);
+      if (reviewingResult.status === 'fulfilled') store.markSeeded(lists.reviewing);
       next.notifications = [...log];
       next.epoch = epoch;
       commit(next);
@@ -283,17 +289,28 @@ async function attachVerdicts(
   countCourts(board);
 }
 
+/**
+ * Names each PR list by what it searches, so switching `scope` seeds the list
+ * again instead of announcing every PR the wider search turns up.
+ */
+function seedNames(cfg: Config): { own: string; reviewing: string } {
+  const scope = cfg.scope === 'org' ? `org:${cfg.owner}` : `repo:${cfg.owner}/${cfg.name}`;
+  return { own: `own@${scope}`, reviewing: `reviewing@${scope}` };
+}
+
 function sendNotifications(
   board: Board,
   store: Store,
   cfg: Config,
   record: (event: Omit<NotificationEvent, 'id' | 'at'>) => void,
+  seeding: { own: boolean; reviewing: boolean },
 ): void {
   const now = new Date();
   for (const item of [...board.items, ...board.reviewing]) {
     const key = notifyKey(item, cfg, now);
     const id = prKey(item.repo, item.number);
-    if (store.shouldNotify(id, key, now)) {
+    const listSeeding = item.role === 'reviewer' ? seeding.reviewing : seeding.own;
+    if (store.shouldNotify(id, key, now, listSeeding)) {
       const repoName = item.repo.split('/')[1] ?? item.repo;
       const body = item.role === 'reviewer'
         ? `review needed: ${item.title}`

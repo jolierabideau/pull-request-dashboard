@@ -15,15 +15,20 @@ export interface Store {
   getVerdict(reviewId: string, lastEditedAt: string | null): ClaudeVerdict | null;
   putVerdict(reviewId: string, lastEditedAt: string | null, v: ClaudeVerdict): void;
   /**
-   * True only when `key` is notify-worthy, the PR has been observed before,
-   * `key` differs from the last key we OBSERVED for it, and the debounce since
-   * the last notification that actually fired has elapsed.
+   * True only when `key` is notify-worthy, `key` differs from the last key we
+   * OBSERVED for the PR, and the debounce since the last notification that
+   * actually fired has elapsed. While `seeding`, a PR never observed before is
+   * recorded, not announced, so a freshly tracked list does not fire a burst
+   * for everything already waiting.
    */
-  shouldNotify(pr: string, key: NotifyKey, now: Date): boolean;
+  shouldNotify(pr: string, key: NotifyKey, now: Date, seeding?: boolean): boolean;
   /** Called for every item on every poll, notification or not. */
   recordObserved(pr: string, key: NotifyKey): void;
   /** Called only when a notification actually fired. */
   recordNotified(pr: string, key: NotifyKey, now: Date): void;
+  /** Whether the named PR list has had a successful fetch before. */
+  isSeeded(list: string): boolean;
+  markSeeded(list: string): void;
   close(): void;
 }
 
@@ -45,6 +50,7 @@ export function openStore(path: string, homeRepo: string): Store {
       last_key TEXT NOT NULL,
       last_notified_at TEXT
     );
+    CREATE TABLE IF NOT EXISTS seeded_lists (name TEXT PRIMARY KEY);
   `);
   migrateLegacyTables(db, homeRepo);
 
@@ -73,14 +79,12 @@ export function openStore(path: string, homeRepo: string): Store {
          ON CONFLICT(key) DO UPDATE SET payload = excluded.payload`,
       ).run(key(reviewId, lastEditedAt), JSON.stringify(v));
     },
-    shouldNotify(pr, key, now) {
+    shouldNotify(pr, key, now, seeding = false) {
       if (!NOTIFY_KEYS.has(key)) return false;
       const row = db.prepare(
         'SELECT last_key, last_notified_at FROM notify_state_v2 WHERE pr_key = ?',
       ).get(pr) as { last_key: string; last_notified_at: string | null } | undefined;
-      // A PR seen for the first time is recorded, not announced, so a freshly
-      // tracked board does not fire a burst for everything already waiting.
-      if (row === undefined) return false;
+      if (row === undefined) return !seeding;
       // The PR has not actually moved since we last looked at it.
       if (row.last_key === key) return false;
       if (row.last_notified_at === null) return true;
@@ -99,6 +103,12 @@ export function openStore(path: string, homeRepo: string): Store {
            last_key = excluded.last_key,
            last_notified_at = excluded.last_notified_at`,
       ).run(pr, key, now.toISOString());
+    },
+    isSeeded(list) {
+      return db.prepare('SELECT 1 FROM seeded_lists WHERE name = ?').get(list) !== undefined;
+    },
+    markSeeded(list) {
+      db.prepare('INSERT OR IGNORE INTO seeded_lists (name) VALUES (?)').run(list);
     },
     close() { db.close(); },
   };

@@ -53,6 +53,11 @@ export interface ActivityOptions {
   commits: boolean;
   /** Count the user being the last commenter of a review thread. */
   threads: boolean;
+  /**
+   * Skip threads someone other than this login or the user started, so a reply
+   * to another reviewer is not taken as one to this login.
+   */
+  threadsWith?: string;
 }
 
 /**
@@ -84,6 +89,9 @@ export function lastActivityOf(
   if (options.threads) {
     for (const thread of pr.threads) {
       if (thread.lastCommentAuthor !== login) continue;
+      const opener = thread.startedBy;
+      if (options.threadsWith !== undefined && opener !== null
+        && opener !== login && opener !== options.threadsWith) continue;
       stamps.push({ at: thread.lastCommentAt, what: 'replied in thread' });
     }
   }

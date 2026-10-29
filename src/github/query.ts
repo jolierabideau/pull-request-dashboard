@@ -14,6 +14,7 @@ const PR_FIELDS = `
   reviewThreads(last: 100) {
     nodes {
       isResolved
+      opener: comments(first: 1) { nodes { author { login } } }
       comments(last: 1) { nodes { createdAt author { login } } }
     }
   }
