@@ -58,6 +58,8 @@ export interface PrInput {
   updatedAt: string;
   isDraft: boolean;
   headOid: string;
+  /** The branch the PR merges into. */
+  baseRef: string;
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
   mergeStateStatus: string;
   reviews: ReviewInput[];

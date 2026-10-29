@@ -174,7 +174,7 @@ describe('fetchReviewingPrs', () => {
     return queries;
   };
 
-  afterEach(() => { vi.unstubAllGlobals(); });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it('searches reviewed-by and commenter, excluding the user own PRs', async () => {
     const queries = stubSearch({});
@@ -194,6 +194,26 @@ describe('fetchReviewingPrs', () => {
         : new Response(JSON.stringify({ data: { search: { nodes: [] } } }), { status: 200 });
     }));
     await expect(fetchReviewingPrs(cfg)).rejects.toThrow(/500/);
+  });
+
+  // A token not SSO-authorized for one repo gets that repo's PRs back as null
+  // nodes, with an error naming them, alongside everything it can read.
+  it('keeps the readable PRs when GitHub reports a partial error', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      data: { search: { nodes: [node('paranext/paranext-core', 1), null] } },
+      errors: [{ message: 'Resource protected by organization SAML enforcement.' }],
+    }), { status: 200 })));
+    const prs = await fetchReviewingPrs(cfg);
+    expect(prs.map((p) => p.number)).toEqual([1]);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('SAML'));
+  });
+
+  it('fails when the error leaves the search itself empty', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      data: { search: null }, errors: [{ message: 'Something went wrong' }],
+    }), { status: 200 })));
+    await expect(fetchReviewingPrs(cfg)).rejects.toThrow('Something went wrong');
   });
 
   it('searches the whole org when scope is org', async () => {

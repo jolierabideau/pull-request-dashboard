@@ -17,7 +17,7 @@ const commit = (over: Partial<CommitInput>): CommitInput => ({
 });
 
 const pr = (over: Partial<PrInput>): PrInput => ({
-  repo: 'paranext/paranext-core', number: 1, title: 't', url: 'u', author: 'jolierabideau', updatedAt: '2026-09-10T00:00:00Z', isDraft: false, headOid: 'abc',
+  repo: 'paranext/paranext-core', number: 1, title: 't', url: 'u', author: 'jolierabideau', updatedAt: '2026-09-10T00:00:00Z', isDraft: false, headOid: 'abc', baseRef: 'main',
   mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
   reviews: [], comments: [], commits: [commit({})], threads: [], checks: [],
   ...over,
@@ -41,6 +41,34 @@ describe('isSubstantiveCommit', () => {
       messageHeadline: "Merge branch 'main' of github.com:paranext/paranext-core into feature",
       parentCount: 2,
     }), cfg.me)).toBe(false);
+  });
+
+  // GitHub's "Update branch" on a repo whose default branch is not main.
+  it('rejects a bare merge of the base branch when it is not main', () => {
+    expect(isSubstantiveCommit(commit({
+      messageHeadline: "Merge branch 'develop' into feature",
+      parentCount: 2,
+    }), cfg.me, 'develop')).toBe(false);
+  });
+
+  // PR #2796 is stacked on pt-4548-promote-project-selector.
+  it('rejects a bare merge of a stacked PR\'s base branch, and still of main', () => {
+    const base = 'pt-4548-promote-project-selector';
+    expect(isSubstantiveCommit(commit({
+      messageHeadline: `Merge remote-tracking branch 'origin/${base}' into feature`,
+      parentCount: 2,
+    }), cfg.me, base)).toBe(false);
+    expect(isSubstantiveCommit(commit({
+      messageHeadline: "Merge branch 'main' into feature",
+      parentCount: 2,
+    }), cfg.me, base)).toBe(false);
+  });
+
+  it('counts a merge of some other branch', () => {
+    expect(isSubstantiveCommit(commit({
+      messageHeadline: "Merge branch 'develop' into feature",
+      parentCount: 2,
+    }), cfg.me, 'main')).toBe(true);
   });
 
   it('counts a merge commit that is not a merge of main', () => {

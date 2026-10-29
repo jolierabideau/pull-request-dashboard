@@ -114,7 +114,10 @@ approved, who acted last. The card's receipts say which one it was.
 Both searches (your own PRs, and the PRs you reviewed or commented on) are sorted by most
 recently updated and read the first 50, so on a very busy repo the least recently updated
 PRs can fall off the board. If the Others' PRs search fails while your own succeeds, the
-board keeps the last Others' PRs list and shows a warning instead of going stale.
+board keeps the last Others' PRs list, still sorted against the current time, and shows a
+warning instead of going stale. PRs in a repo your token cannot read (one behind SAML SSO
+you have not authorized it for, say) are left out with a warning in the server log rather
+than failing the whole search.
 
 **Review requests are ignored on purpose.** Being listed as a requested reviewer never
 moves a PR, because many requests are automatic and say nothing about whether you will
@@ -125,10 +128,11 @@ With plain GitHub comments it never fires, and who acted last decides. A footer 
 counts while nothing from you or the author is newer than the review carrying it. Only
 your activity and the author's matter: other reviewers are ignored, as are logins in
 `botLogins` (a bot's Reviewable footer is still read). The author's activity is their
-pushes (a bare merge of main does not count), issue comments, review-thread replies and
-reviews; yours is your reviews, issue comments and review-thread replies. The author's
-reply in a thread another reviewer started does not count, since it answers them, not
-you. Only each thread's first and last comments are fetched, so a thread reply counts
+pushes (a bare merge of main or of the PR's base branch does not count), issue
+comments, review-thread replies and reviews; yours is your reviews, issue comments and
+review-thread replies. The author's reply in a thread another reviewer started does not
+count, since it answers them, not you. Only each thread's first and last comments are
+fetched, so a thread reply counts
 only while it is the thread's latest comment: a later reply by someone else hides it.
 Issue comments and reviews carry no addressee, so all of the author's count.
 
@@ -227,7 +231,7 @@ src/
   rules/      classification — pure functions, no I/O. Start here.
     classify.ts   picks the bucket and writes the receipts
     footer.ts     parses the Reviewable footer
-    activity.ts   who acted last, ignoring bots and bare merges of main
+    activity.ts   who acted last, ignoring bots and bare merges of main or the base branch
     checks.ts     failing checks, the check dot, conflict state
     reviewing.ts  buckets for other people's PRs you have reviewed
     notify.ts     what a notification is keyed on

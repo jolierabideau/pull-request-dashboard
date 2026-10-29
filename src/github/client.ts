@@ -15,6 +15,7 @@ export function mapPullRequest(node: GqlNode): PrInput {
     updatedAt: node.updatedAt ?? '',
     isDraft: node.isDraft,
     headOid: node.headRefOid,
+    baseRef: node.baseRefName ?? 'main',
     mergeable: node.mergeable,
     mergeStateStatus: node.mergeStateStatus,
     reviews: (node.reviews?.nodes ?? []).map((r: GqlNode) => ({
@@ -88,7 +89,10 @@ async function searchPrs(q: string): Promise<PrInput[]> {
   const data = await graphql<{ search: { nodes: GqlNode[] } }>(
     LIST_QUERY, { q: `${q} sort:updated-desc` },
   );
-  return data.search.nodes.filter((n) => n.number !== undefined).map(mapPullRequest);
+  // A PR the token may not read comes back as a null node.
+  return data.search.nodes
+    .filter((n) => n !== null && n.number !== undefined)
+    .map(mapPullRequest);
 }
 
 export function fetchOpenPrs(cfg: Config): Promise<PrInput[]> {
@@ -137,8 +141,14 @@ async function graphql<T>(
     throw new Error(`GitHub returned ${response.status} ${response.statusText}`);
   }
 
-  const body = (await response.json()) as { data?: T; errors?: { message: string }[] };
-  if (body.errors?.length) throw new Error(body.errors.map((e) => e.message).join('; '));
+  const body = (await response.json()) as { data?: T | null; errors?: { message: string }[] };
+  const errors = body.errors?.map((e) => e.message).join('; ');
+  // An error that empties a root field fails the query; one that only nulls
+  // some nodes (a repo the token is not SSO-authorized for, say) is partial,
+  // and the rest of the data is still good.
+  const rootMissing = !body.data || Object.values(body.data).some((v) => v === null);
+  if (errors && rootMissing) throw new Error(errors);
   if (!body.data) throw new Error('GitHub returned no data.');
+  if (errors) console.warn(`GitHub returned partial data: ${errors}`);
   return body.data;
 }

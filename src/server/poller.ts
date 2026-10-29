@@ -166,6 +166,8 @@ export interface Poller {
 
 export function createPoller(cfg: Config, store: Store): Poller {
   let board: Board | null = null;
+  // The last Others' PRs fetched, reclassified each poll while their search fails.
+  let lastReviewing: PrInput[] = [];
   let timer: NodeJS.Timeout | null = null;
   let generation = 0;
   let stopped = false;
@@ -197,17 +199,13 @@ export function createPoller(cfg: Config, store: Store): Poller {
       // No branch-to-PR correlation is asserted: the GraphQL query does not
       // fetch headRefName, so there is nothing honest to match branches on.
       const branches = readBranches(cfg.repoPath, new Set<string>());
-      const next = buildBoard(
-        prs, branches, store, cfg, new Date(),
-        reviewingResult.status === 'fulfilled' ? reviewingResult.value : [],
-      );
+      if (superseded()) return;
+      if (reviewingResult.status === 'fulfilled') lastReviewing = reviewingResult.value;
+      // A failed Others' PRs search keeps the last list rather than blanking it,
+      // and the board says so.
+      const next = buildBoard(prs, branches, store, cfg, new Date(), lastReviewing);
       if (reviewingResult.status === 'rejected') {
-        // The Others' PRs list is kept from the previous board rather than
-        // blanked, and the board says so.
-        next.reviewing = board?.reviewing ?? [];
         next.error = `Others' PRs not refreshed — ${errorMessage(reviewingResult.reason)}`;
-        sortItems(next);
-        countCourts(next);
       }
 
       await attachVerdicts(next, prs, store);

@@ -19,7 +19,7 @@ const commit = (over: Partial<CommitInput>): CommitInput => ({
 
 const pr = (over: Partial<PrInput>): PrInput => ({
   repo: 'paranext/paranext-core', number: 1, title: 't', url: 'u',
-  author: ALICE, updatedAt: '2026-09-10T00:00:00Z', isDraft: false, headOid: 'abc',
+  author: ALICE, updatedAt: '2026-09-10T00:00:00Z', isDraft: false, headOid: 'abc', baseRef: 'main',
   mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
   reviews: [], comments: [], commits: [commit({})], threads: [], checks: [], ...over,
 });

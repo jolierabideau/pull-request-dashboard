@@ -48,7 +48,7 @@ const cfg: Config = {
 const NOW = new Date('2026-09-11T12:00:00Z');
 
 const pr = (over: Partial<PrInput>): PrInput => ({
-  repo: HOME, number: 1, title: 't', url: 'u', author: 'jolierabideau', updatedAt: new Date().toISOString(), isDraft: false, headOid: 'abc',
+  repo: HOME, number: 1, title: 't', url: 'u', author: 'jolierabideau', updatedAt: new Date().toISOString(), isDraft: false, headOid: 'abc', baseRef: 'main',
   mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
   reviews: [], comments: [],
   commits: [{
@@ -581,6 +581,30 @@ describe('reviewing PRs', () => {
     expect(board?.myCourtCount).toBe(1);
     expect(board?.reviewCourtCount).toBe(1);
     expect(board?.yourCourtCount).toBe(2);
+  });
+
+  it('reclassifies the kept Others\' PRs at the current time while the fetch keeps failing', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+      mockFetchReviewingPrs.mockResolvedValueOnce([
+        theirPr({ number: 10, updatedAt: '2026-09-10T00:00:00Z' }),
+      ]);
+      const poller = createPoller(cfg, store());
+      await poller.refresh();
+      expect(poller.snapshot()?.reviewing[0]?.bucket).toBe('review-needs-you');
+
+      vi.setSystemTime(new Date('2026-10-21T12:00:00Z'));
+      mockFetchReviewingPrs.mockRejectedValueOnce(new Error('boom'));
+      await poller.refresh();
+
+      const board = poller.snapshot();
+      expect(board?.reviewing[0]?.bucket).toBe('review-quiet');
+      expect(board?.reviewCourtCount).toBe(0);
+      expect(board?.error).toBe("Others' PRs not refreshed — boom");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows an empty Others\' PRs list with a warning when it fails on the first poll', async () => {
