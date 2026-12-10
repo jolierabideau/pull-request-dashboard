@@ -69,10 +69,13 @@ With nothing in any of them: **"Nothing needs you right now"**.
    user is named last after an Oxford comma.
 3. **"conflict status unknown".** Drop the receipt in `src/rules/classify.ts`;
    a real conflict still shows. Showing it only "if it lasts" would need new
-   stored state, which isn't worth it here. *(My call.)*
+   stored state, which isn't worth it here. *(My call.)* Revised in review:
+   ready-to-merge cards still say "merge conflicts not checked yet", because
+   UNKNOWN is not clean and that card invites a merge.
 4. **Card age.** Add a `title` tooltip saying what the age measures. The
-   timestamp differs by bucket, so the wording comes from a per-bucket map in
-   `client/src/buckets.ts`, e.g. "6 days since the reviewer's latest activity",
+   timestamp differs by rule (and one bucket can be reached by rules timing
+   different events), so each rule sends the wording as `ageEvent` with
+   `displayTime`, e.g. "6 days since the reviewer's latest activity",
    "… since you posted it to Discord", "… since you approved". No tooltip when
    there is no age. *(My call.)*
 5. **Receipts vs asks.** Receipts get lighter and smaller; asks keep the

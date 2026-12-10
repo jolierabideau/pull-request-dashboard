@@ -47,7 +47,7 @@ export function Card({ item, now, onChange }: {
           {item.role === 'reviewer' && <span className="repo">by {item.author}{' '}</span>}
           #{item.number} {item.title}
         </a>
-        <span className="age" title={ageTooltip(item.bucket, item.displayTime, now)}>
+        <span className="age" title={ageTooltip(item.ageEvent, item.displayTime, now)}>
           {ago(item.displayTime, now)}
         </span>
       </div>

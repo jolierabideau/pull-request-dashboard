@@ -36,9 +36,9 @@ describe('headlineText', () => {
       .toBe('No data yet');
   });
 
-  it('does not give the all-clear when the first poll failed', () => {
+  it('keeps a real all-clear when a later poll fails', () => {
     expect(headlineText({ stale: true, fetchedAt: '2026-09-11T12:00:00Z', items: [], reviewing: [] }))
-      .toBe('No data yet');
+      .toBe('Nothing needs you right now');
   });
 
   it('still names the buckets on a stale board that has data', () => {
@@ -51,22 +51,27 @@ describe('ageTooltip', () => {
   const NOW = Date.parse('2026-09-11T12:00:00Z');
 
   it('has no tooltip when the card has no age', () => {
-    expect(ageTooltip('draft', null, NOW)).toBeUndefined();
+    expect(ageTooltip(null, null, NOW)).toBeUndefined();
   });
 
-  it('spells out days and names the event for the bucket', () => {
-    expect(ageTooltip('needs-your-response', '2026-09-05T12:00:00Z', NOW))
+  it('spells out days and names the event', () => {
+    expect(ageTooltip("the reviewer's latest activity", '2026-09-05T12:00:00Z', NOW))
       .toBe("6 days since the reviewer's latest activity");
   });
 
-  it('uses the singular unit and the Discord event', () => {
-    expect(ageTooltip('asked-no-looks', '2026-09-11T11:00:00Z', NOW))
+  it('uses the singular unit', () => {
+    expect(ageTooltip('you posted it to Discord', '2026-09-11T11:00:00Z', NOW))
       .toBe('1 hour since you posted it to Discord');
   });
 
   it('uses minutes under an hour', () => {
-    expect(ageTooltip('review-approved', '2026-09-11T11:30:00Z', NOW))
+    expect(ageTooltip('you approved', '2026-09-11T11:30:00Z', NOW))
       .toBe('30 minutes since you approved');
+  });
+
+  it('falls back to a neutral event', () => {
+    expect(ageTooltip(null, '2026-09-11T11:30:00Z', NOW))
+      .toBe('30 minutes since the last activity');
   });
 });
 

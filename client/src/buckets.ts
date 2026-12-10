@@ -46,10 +46,10 @@ export function headlineText(board: {
   stale: boolean;
   fetchedAt: string | null;
 }): string {
-  // An empty stale board never had good data (the first poll failed or has not
-  // run yet); "nothing needs you" would be a false all-clear above the banner.
-  const empty = board.items.length === 0 && board.reviewing.length === 0;
-  if (board.fetchedAt === null || (board.stale && empty)) return 'No data yet';
+  // No good poll yet (the first failed or has not run): "nothing needs you"
+  // would be a false all-clear. A stale board that once had data keeps its
+  // `fetchedAt`, so a real all-clear survives a failed poll.
+  if (board.fetchedAt === null) return 'No data yet';
   const blocked = count(board.items, 'blocked-mechanically');
   const respond = count(board.items, 'needs-your-response');
   const ready = count(board.items, 'ready-to-merge');
@@ -77,21 +77,13 @@ export function ageAmount(iso: string, now: number): { n: number; unit: AgeUnit 
   return { n: Math.round(hours / 24), unit: 'day' };
 }
 
-/** What a card's age measures; it differs by bucket (see `done(...)` in src/rules). */
-const AGE_EVENT: Record<string, string> = {
-  'ready-to-merge': 'the approving review',
-  'needs-your-response': "the reviewer's latest activity",
-  'waiting-on-reviewer': 'your latest activity',
-  'asked-no-looks': 'you posted it to Discord',
-  'review-needs-you': "the author's latest activity",
-  'review-waiting-on-author': 'your latest review or comment',
-  'review-approved': 'you approved',
-  'review-quiet': 'the last activity',
-};
-
-/** Tooltip for a card's age, e.g. "6 days since the reviewer's latest activity". */
-export function ageTooltip(bucket: string, iso: string | null, now: number): string | undefined {
+/**
+ * Tooltip for a card's age, e.g. "6 days since the reviewer's latest activity".
+ * `event` comes from the rule that set the time, since one bucket can be
+ * reached by rules that time different events.
+ */
+export function ageTooltip(event: string | null, iso: string | null, now: number): string | undefined {
   if (iso === null) return undefined;
   const { n, unit } = ageAmount(iso, now);
-  return `${n} ${unit}${n === 1 ? '' : 's'} since ${AGE_EVENT[bucket] ?? 'the last activity'}`;
+  return `${n} ${unit}${n === 1 ? '' : 's'} since ${event ?? 'the last activity'}`;
 }

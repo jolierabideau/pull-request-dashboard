@@ -155,8 +155,8 @@ export function App() {
   if (board === null) return <main><p>{failed ? 'API unreachable.' : 'Loading…'}</p></main>;
 
   // Cards age against the moment the board was built, so their ages agree with
-  // the verdicts computed at that moment. Only the pre-first-poll shell has no
-  // `fetchedAt`, and it has no cards to age.
+  // the verdicts computed at that moment. Only a board with no good poll yet
+  // has no `fetchedAt`, and it has no cards to age.
   const asOf = board.fetchedAt === null ? Date.now() : Date.parse(board.fetchedAt);
 
   return (

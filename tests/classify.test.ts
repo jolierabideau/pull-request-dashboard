@@ -87,7 +87,7 @@ describe('classify — mechanical blocks', () => {
     expect(bucketOf(pr({ mergeStateStatus: 'DIRTY' }))).toBe('blocked-mechanically');
   });
 
-  it('adds no receipt while mergeability is still being computed', () => {
+  it('adds no conflict receipt off ready-to-merge while mergeability is being computed', () => {
     const result = classify(pr({ mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' }), none, cfg, NOW);
     expect(result.receipts.join(' ')).not.toMatch(/conflict/i);
   });
@@ -198,6 +198,33 @@ describe('classify — court from the footer', () => {
 });
 
 describe('classify — approvals', () => {
+  const complete = 'Reviewable status:  complete! all files reviewed, all discussions resolved.';
+
+  it('warns on a ready-to-merge card that conflicts are not checked yet', () => {
+    const result = classify(pr({
+      mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN',
+      reviews: [review({ state: 'APPROVED', submittedAt: '2026-09-09T00:00:00Z', bodyText: complete })],
+    }), none, cfg, NOW);
+    expect(result.bucket).toBe('ready-to-merge');
+    expect(result.receipts).toContain('merge conflicts not checked yet');
+  });
+
+  it('times an approval from the approving review', () => {
+    const result = classify(pr({
+      reviews: [review({ state: 'APPROVED', submittedAt: '2026-09-09T00:00:00Z', bodyText: complete })],
+    }), none, cfg, NOW);
+    expect(result.displayTime).toBe('2026-09-09T00:00:00Z');
+    expect(result.ageEvent).toBe('the approving review');
+  });
+
+  it('does not credit an approval when the footer alone says ready', () => {
+    const result = classify(pr({
+      reviews: [review({ state: 'COMMENTED', submittedAt: '2026-09-09T00:00:00Z', bodyText: complete })],
+    }), none, cfg, NOW);
+    expect(result.bucket).toBe('ready-to-merge');
+    expect(result.ageEvent).toBe("the reviewer's latest activity");
+  });
+
   it('a complete! approval is ready to merge', () => {
     expect(bucketOf(pr({
       reviews: [review({
