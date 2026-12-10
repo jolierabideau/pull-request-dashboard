@@ -65,8 +65,9 @@ export function loadConfig(path: string): Config {
       'exist; use "orgs", "repos" and "localRepoRoots" instead.';
     if (typeof parsed.owner === 'string' && typeof parsed.name === 'string') {
       message += ` Replace owner/name with "repos": ["${parsed.owner}/${parsed.name}"]`;
+      message += ` and add "homeRepo": "${parsed.owner}/${parsed.name}" to keep your existing Discord "posted" stamps`;
       if (typeof parsed.repoPath === 'string') {
-        message += ` and repoPath with "localRepoPaths": [${JSON.stringify(parsed.repoPath)}]`;
+        message += `, and replace repoPath with "localRepoPaths": [${JSON.stringify(parsed.repoPath)}]`;
       }
       message += '.';
     }

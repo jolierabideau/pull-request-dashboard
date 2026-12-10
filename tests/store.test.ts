@@ -284,4 +284,13 @@ describe('legacy table migration', () => {
       }
     });
   });
+
+  it('skips the legacy migration when no homeRepo is configured', () => {
+    withLegacyDb((path) => {
+      const s = openStore(path);
+      s.close();
+      expect(tables(path)).toContain('discord');
+      expect(tables(path)).toContain('notify_state');
+    });
+  });
 });

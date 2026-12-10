@@ -1,19 +1,22 @@
 import Fastify from 'fastify';
 import { loadConfig } from '../config.js';
 import { notificationsSupported } from '../notify/osascript.js';
+import { discoverLocalRepos } from '../git/discover-repos.js';
 import { openStore } from '../store/db.js';
 import { createPoller } from './poller.js';
 import { registerRoutes } from './routes.js';
 
 const config = loadConfig(process.env.PRD_CONFIG ?? 'config.json');
-const store = openStore(
-  process.env.PRD_DB ?? 'pr-dashboard.db',
-  `${config.owner}/${config.name}`,
-);
+const store = openStore(process.env.PRD_DB ?? 'pr-dashboard.db', config.homeRepo);
 const poller = createPoller(config, store);
 
-const tracked = config.scope === 'org' ? `every repo of ${config.owner}` : `${config.owner}/${config.name}`;
-console.log(`Tracking ${config.me} on ${tracked} (branches from ${config.repoPath})`);
+const searched = [...(config.orgs ?? []), ...(config.repos ?? [])].join(', ');
+const clones = discoverLocalRepos(
+  config.localRepoRoots ?? [],
+  config.localRepoPaths ?? [],
+  { orgs: config.orgs ?? [], repos: config.repos ?? [] },
+).size;
+console.log(`Tracking ${config.me} across ${searched} (${clones} local clones)`);
 if (!notificationsSupported()) {
   console.log(
     'Desktop notifications: open the board and click "Enable notifications" (browser notifications).',

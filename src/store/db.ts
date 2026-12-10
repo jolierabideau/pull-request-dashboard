@@ -33,11 +33,12 @@ export interface Store {
 }
 
 /**
- * `homeRepo` is `owner/name` of the configured home repo. Databases written
+ * `homeRepo` is the optional `owner/name` of the configured home repo. Databases written
  * before PRs were keyed by repo hold bare PR numbers, which could only have come
- * from that repo, so they are carried over under its key.
+ * from that repo, so they are carried over under its key. Without a home repo
+ * there is nothing to key them under, so the old tables are left untouched.
  */
-export function openStore(path: string, homeRepo: string): Store {
+export function openStore(path: string, homeRepo?: string): Store {
   const db = new Database(path);
   db.pragma('journal_mode = WAL');
   db.exec(`
@@ -52,7 +53,7 @@ export function openStore(path: string, homeRepo: string): Store {
     );
     CREATE TABLE IF NOT EXISTS seeded_lists (name TEXT PRIMARY KEY);
   `);
-  migrateLegacyTables(db, homeRepo);
+  if (homeRepo !== undefined) migrateLegacyTables(db, homeRepo);
 
   const key = (id: string, edited: string | null) => `${id}@${edited ?? 'never'}`;
 

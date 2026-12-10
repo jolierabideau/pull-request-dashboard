@@ -82,6 +82,11 @@ describe('loadConfig', () => {
       .toThrow(/"repos": \["paranext\/paranext-core"\]/);
   });
 
+  it('tells a legacy config to set homeRepo so Discord stamps carry forward', () => {
+    expect(() => loadConfig(write({ ...valid, owner: 'paranext', name: 'paranext-core' })))
+      .toThrow(/"homeRepo": "paranext\/paranext-core"/);
+  });
+
   it('tells a legacy config with repoPath to use localRepoPaths', () => {
     const repoPath = tmpdir();
     expect(() => loadConfig(write({ ...valid, owner: 'paranext', name: 'paranext-core', repoPath })))
