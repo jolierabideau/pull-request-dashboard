@@ -80,7 +80,7 @@ click open.
 
 | Bucket | What puts a PR here |
 | --- | --- |
-| **Blocked on you** | A merge conflict, or a required check failing on the current head. Outranks everything, including a clean approval. |
+| **Blocked on you** | A merge conflict, or any check failing on the current head. Outranks everything, including a clean approval. A draft nobody has reviewed is never put here, even once you mark it posted. |
 | **Needs your response** | A reviewer acted after your last activity — or their Reviewable footer names you in "waiting on". |
 | **Ready to merge** | An explicit approval with nothing after it, or a footer reporting all files reviewed and all discussions resolved. |
 | **Waiting on reviewer** | You acted after their last activity, or the footer names someone else. |
@@ -149,8 +149,10 @@ last used is remembered in your browser; the default is My PRs.
 who acted last, which check is red. If a verdict looks wrong, the receipts tell you
 which rule produced it.
 
-**The check dot.** Red is a failing required check, amber is still running, green is
-all complete and passing, and no dot means the PR has no checks at all. A rolled-up
+**The check dot.** It judges every check on the head commit (up to the first 100, which
+is as many as GitHub returns in one page), not only required ones. Red means one is
+failing or could not start, amber that one is still running, green that all are complete
+and none failed, and no dot means the PR has no checks at all. A rolled-up
 `FAILURE` is not trusted on its own, because a run that was merely *cancelled* rolls
 up that way.
 
@@ -191,7 +193,7 @@ behind a banner saying so, and keeps retrying every 30s rather than blanking out
 | `localRepoRoots` | Optional. Folders holding your clones. Each folder's immediate subdirectories are scanned for git clones, and the branch list is built from the ones that match `orgs` or `repos`. |
 | `localRepoPaths` | Optional. Paths to individual clones. These are always kept, whether or not they match `orgs` or `repos`. |
 | `homeRepo` | Optional. `owner/name`. Only needed to carry Discord "posted" stamps from before multi-repo support onto this repo. Leave it out on a fresh install. |
-| `me` | **Your** GitHub login. This is what "your court" is measured against. |
+| `me` | **Your** GitHub login. The board uses it to decide which PRs need you. |
 | `botLogins` | Logins whose reviews and comments don't count as human activity. |
 | `pollIntervalMs` | How often to poll GitHub. Minimum 30000; 180000 (3 min) is the default. |
 | `staleAfterHours` | How long a PR sits unlooked-at before the Discord nudge goes stale. |

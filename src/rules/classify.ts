@@ -39,7 +39,7 @@ export function classify(
       return done('blocked-mechanically', receipts, null, null, null);
     }
     if (hasFailingCheck(pr.checks)) {
-      receipts.push('a required check is failing on the current head');
+      receipts.push('a check is failing on the current head');
       return done('blocked-mechanically', receipts, null, null, null);
     }
   }

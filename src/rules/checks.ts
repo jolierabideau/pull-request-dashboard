@@ -1,6 +1,6 @@
 import type { CheckContext, PrInput } from '../types.js';
 
-const FAILING = new Set(['FAILURE', 'TIMED_OUT', 'ACTION_REQUIRED']);
+const FAILING = new Set(['FAILURE', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE']);
 
 /**
  * statusCheckRollup.state is unusable: PR #2795 rolls up to FAILURE with only

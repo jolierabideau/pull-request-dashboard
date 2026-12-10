@@ -28,6 +28,12 @@ style.textContent = `
   .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .repo { color: #8a867f; font-weight: 400; }
   .age { color: #8a867f; font-variant-numeric: tabular-nums; }
+  /* :focus-visible, not :focus-within, so a mouse click on the card's link or
+     button does not swap in the long age. */
+  .sr-only, .card:not(:has(:focus-visible)) .age-long {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .card:has(:focus-visible) .age-short { display: none; }
   .receipts, .asks { margin: 8px 0 0; padding-left: 18px; }
   .receipts { font-size: 12px; color: #6b6862; }
   .asks { font-size: 13px; color: #1c1b19; }

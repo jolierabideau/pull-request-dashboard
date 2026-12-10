@@ -23,6 +23,7 @@ export function Card({ item, now, onChange }: {
   now: number;
   onChange: () => void;
 }) {
+  const ageText = ageTooltip(item.ageEvent, item.displayTime, now);
   const post = async () => {
     await markPostedToDiscord(item.repo, item.number, true);
     onChange();
@@ -47,9 +48,18 @@ export function Card({ item, now, onChange }: {
           {item.role === 'reviewer' && <span className="repo">by {item.author}{' '}</span>}
           #{item.number} {item.title}
         </a>
-        <span className="age" title={ageTooltip(item.ageEvent, item.displayTime, now)}>
-          {ago(item.displayTime, now)}
-        </span>
+        {/* `title` alone reaches neither the keyboard nor most screen readers:
+            the long form is read out, and shown while keyboard focus is in the
+            card. The tooltip sits on the short form only, so it never repeats
+            the long form on screen or to a screen reader. */}
+        {ageText !== undefined && (
+          <span className="age">
+            <span className="age-short" aria-hidden="true" title={ageText}>
+              {ago(item.displayTime, now)}
+            </span>
+            <span className="age-long">{ageText}</span>
+          </span>
+        )}
       </div>
 
       <ul className="receipts">

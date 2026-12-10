@@ -80,8 +80,14 @@ function BucketSections({ order, labels, items, asOf, onChange }: {
             {EXPANDED.has(bucket) ? cards : (
               <details>
                 <summary>
-                  <span className="when-closed">Show {inBucket.length}</span>
-                  <span className="when-open">Hide</span>
+                  {/* The bucket name keeps the control clear when a screen
+                      reader lists it away from its heading. */}
+                  <span className="when-closed">
+                    Show {inBucket.length}<span className="sr-only"> {labels[bucket]}</span>
+                  </span>
+                  <span className="when-open">
+                    Hide<span className="sr-only"> {labels[bucket]}</span>
+                  </span>
                 </summary>
                 {cards}
               </details>
