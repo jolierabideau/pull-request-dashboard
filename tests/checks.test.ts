@@ -24,7 +24,7 @@ describe('hasFailingCheck', () => {
     expect(hasFailingCheck([ctx('NEUTRAL'), ctx('SKIPPED')])).toBe(false);
   });
 
-  it.each(['FAILURE', 'TIMED_OUT', 'ACTION_REQUIRED'])(
+  it.each(['FAILURE', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])(
     'treats %s as failing', (conclusion) => {
       expect(hasFailingCheck([ctx('SUCCESS'), ctx(conclusion)])).toBe(true);
     },

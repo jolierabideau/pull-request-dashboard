@@ -49,10 +49,14 @@ export function Card({ item, now, onChange }: {
           #{item.number} {item.title}
         </a>
         {/* `title` alone reaches neither the keyboard nor most screen readers:
-            the long form is read out, and shown while focus is in the card. */}
+            the long form is read out, and shown while keyboard focus is in the
+            card. The tooltip sits on the short form only, so it never repeats
+            the long form on screen or to a screen reader. */}
         {ageText !== undefined && (
-          <span className="age" title={ageText}>
-            <span className="age-short" aria-hidden="true">{ago(item.displayTime, now)}</span>
+          <span className="age">
+            <span className="age-short" aria-hidden="true" title={ageText}>
+              {ago(item.displayTime, now)}
+            </span>
             <span className="age-long">{ageText}</span>
           </span>
         )}
