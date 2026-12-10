@@ -1,17 +1,21 @@
 import type { CommitInput, Config, PrInput } from '../types.js';
 
-const MERGE_OF_MAIN =
-  /^Merge (?:remote-tracking )?branch '(?:origin\/)?main'(?: of \S+)? into /i;
+const MERGED_BRANCH =
+  /^Merge (?:remote-tracking )?branch '(?:origin\/)?([^']+)'(?: of \S+)? into /i;
 
 /**
  * A commit counts as the user handing work back only when they wrote it and it
- * is not a bare merge of main. This author merges origin/main constantly — 8 of
- * 12 recent commits on PR #2664 — and such a merge is frequently the head
- * commit, so counting it reports "waiting on reviewer" for PRs nobody touched.
+ * is not a bare merge of main or of the PR's base branch. This author merges
+ * origin/main constantly — 8 of 12 recent commits on PR #2664 — and such a merge
+ * is frequently the head commit, so counting it reports "waiting on reviewer"
+ * for PRs nobody touched. Repos whose default branch is not main, and stacked
+ * PRs, merge their base branch instead.
  */
-export function isSubstantiveCommit(commit: CommitInput, me: string): boolean {
+export function isSubstantiveCommit(commit: CommitInput, me: string, baseRef = 'main'): boolean {
   if (!authoredByMe(commit, me)) return false;
-  return !(commit.parentCount > 1 && MERGE_OF_MAIN.test(commit.messageHeadline));
+  if (commit.parentCount <= 1) return true;
+  const merged = MERGED_BRANCH.exec(commit.messageHeadline)?.[1]?.toLowerCase();
+  return merged !== 'main' && merged !== baseRef.toLowerCase();
 }
 
 function authoredByMe(commit: CommitInput, me: string): boolean {
@@ -53,6 +57,11 @@ export interface ActivityOptions {
   commits: boolean;
   /** Count the user being the last commenter of a review thread. */
   threads: boolean;
+  /**
+   * Skip threads someone other than this login or the user started, so a reply
+   * to another reviewer is not taken as one to this login.
+   */
+  threadsWith?: string;
 }
 
 /**
@@ -69,7 +78,7 @@ export function lastActivityOf(
 
   if (options.commits) {
     for (const commit of pr.commits) {
-      if (!isSubstantiveCommit(commit, login)) continue;
+      if (!isSubstantiveCommit(commit, login, pr.baseRef)) continue;
       stamps.push({ at: commit.committedDate, what: 'pushed' });
     }
   }
@@ -84,6 +93,9 @@ export function lastActivityOf(
   if (options.threads) {
     for (const thread of pr.threads) {
       if (thread.lastCommentAuthor !== login) continue;
+      const opener = thread.startedBy;
+      if (options.threadsWith !== undefined && opener !== null
+        && opener !== login && opener !== options.threadsWith) continue;
       stamps.push({ at: thread.lastCommentAt, what: 'replied in thread' });
     }
   }

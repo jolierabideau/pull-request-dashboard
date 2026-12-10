@@ -4,6 +4,7 @@
   "url": "https://github.com/paranext/paranext-core/pull/2717",
   "isDraft": false,
   "headOid": "46c3ca6067070928972b718c28e1e68c78265c0c",
+  "baseRef": "main",
   "mergeable": "UNKNOWN",
   "mergeStateStatus": "UNKNOWN",
   "reviews": [

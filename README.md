@@ -105,7 +105,7 @@ to the repo name and has no Posted to Discord button.
 | --- | --- |
 | **Needs your review** | The newest Reviewable footer names you in "waiting on", or the author pushed or replied after your last review or comment. Renders expanded and counts toward the headline. |
 | **Waiting on author** | A draft (unless it has gone quiet, which wins), the newest footer names someone else, you reviewed or commented after the author's last activity (or at the same moment), or no activity from you or the author could be found (the card says so). |
-| **You approved** | Your newest review is an approval and the author has not commented since. A push after your approval does not pull it back, because Reviewable approvals survive pushes; a comment or thread reply from the author does. |
+| **You approved** | Your newest approval or change request is an approval, and the author has not commented since your last word. As on GitHub, a later comment review keeps the approval; requesting changes ends it. A push after your approval does not pull it back, because Reviewable approvals survive pushes; an unanswered comment or thread reply from the author does. |
 | **Gone quiet** | GitHub shows no activity on the PR for more than `quietAfterDays` days (default 30). Collapsed, not counted in the headline, never notifies. |
 
 Rules run in this order and the first match wins: gone quiet, draft, Reviewable footer,
@@ -114,7 +114,10 @@ approved, who acted last. The card's receipts say which one it was.
 Both searches (your own PRs, and the PRs you reviewed or commented on) are sorted by most
 recently updated and read the first 50, so on a very busy repo the least recently updated
 PRs can fall off the board. If the Others' PRs search fails while your own succeeds, the
-board keeps the last Others' PRs list and shows a warning instead of going stale.
+board keeps the last Others' PRs list, still sorted against the current time, and shows a
+warning instead of going stale. PRs in a repo your token cannot read (one behind SAML SSO
+you have not authorized it for, say) are left out with a warning in the server log rather
+than failing the whole search.
 
 **Review requests are ignored on purpose.** Being listed as a requested reviewer never
 moves a PR, because many requests are automatic and say nothing about whether you will
@@ -125,10 +128,13 @@ With plain GitHub comments it never fires, and who acted last decides. A footer 
 counts while nothing from you or the author is newer than the review carrying it. Only
 your activity and the author's matter: other reviewers are ignored, as are logins in
 `botLogins` (a bot's Reviewable footer is still read). The author's activity is their
-pushes (a bare merge of main does not count), issue comments, review-thread replies and
-reviews; yours is your reviews, issue comments and review-thread replies. Only each
-thread's last comment is fetched, so a thread reply counts only while it is the thread's
-latest comment: a later reply by someone else hides it.
+pushes (a bare merge of main or of the PR's base branch does not count), issue
+comments, review-thread replies and reviews; yours is your reviews, issue comments and
+review-thread replies. The author's reply in a thread another reviewer started does not
+count, since it answers them, not you. Only each thread's first and last comments are
+fetched, so a thread reply counts
+only while it is the thread's latest comment: a later reply by someone else hides it.
+Issue comments and reviews carry no addressee, so all of the author's count.
 
 The headline counts both tabs: **N in your court** is your own PRs that need you plus the
 reviews waiting on you. Under it, a one-line summary breaks that down ("2 on your PRs · 1
@@ -156,8 +162,10 @@ local to your database, not anything posted to GitHub or Discord for you.
 or "ready to merge", when another person's PR arrives in "needs your review", and when a
 Discord-posted PR goes stale. They are debounced 15
 minutes and only re-fire when a PR actually changes state, so a PR sitting still stays
-quiet. A PR that is already in one of those states the first time the dashboard sees it
-does not notify; only a later change does. Clicking one opens the PR.
+quiet. The first time a list is fetched (your PRs, or Others' PRs, for the configured
+`scope`), PRs already in those states are recorded without notifying, so a fresh install,
+an upgrade or a switch to `"scope": "org"` is quiet. After that, a new PR that turns up
+already in one of those states notifies, including across restarts. Clicking one opens the PR.
 
 On every OS, click **Enable notifications** under the headline to get them as browser
 notifications. The server decides when to notify; the open board shows each new one once
@@ -223,7 +231,7 @@ src/
   rules/      classification — pure functions, no I/O. Start here.
     classify.ts   picks the bucket and writes the receipts
     footer.ts     parses the Reviewable footer
-    activity.ts   who acted last, ignoring bots and bare merges of main
+    activity.ts   who acted last, ignoring bots and bare merges of main or the base branch
     checks.ts     failing checks, the check dot, conflict state
     reviewing.ts  buckets for other people's PRs you have reviewed
     notify.ts     what a notification is keyed on

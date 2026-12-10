@@ -48,7 +48,7 @@ const cfg: Config = {
 const NOW = new Date('2026-09-11T12:00:00Z');
 
 const pr = (over: Partial<PrInput>): PrInput => ({
-  repo: HOME, number: 1, title: 't', url: 'u', author: 'jolierabideau', updatedAt: new Date().toISOString(), isDraft: false, headOid: 'abc',
+  repo: HOME, number: 1, title: 't', url: 'u', author: 'jolierabideau', updatedAt: new Date().toISOString(), isDraft: false, headOid: 'abc', baseRef: 'main',
   mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
   reviews: [], comments: [],
   commits: [{
@@ -211,8 +211,8 @@ describe('notifications', () => {
 
   afterEach(() => { vi.useRealTimers(); });
 
-  // A PR is recorded, not announced, the first time it is seen, so a board
-  // that starts with PRs already in your court is quiet. Monday it notifies on
+  // A list's first successful fetch records its PRs without announcing them, so
+  // a board that starts with PRs already in your court is quiet. Monday it notifies on
   // arrival, you reply, Friday the reviewer comes back.
   it('notifies when a PR arrives in your court, and again after a round trip', async () => {
     vi.useFakeTimers();
@@ -251,6 +251,81 @@ describe('notifications', () => {
     await poller.refresh();
 
     expect(mockNotify).not.toHaveBeenCalled();
+  });
+
+  it('notifies for a new PR that first appears in your court after the first poll', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+
+    const poller = createPoller(cfg, store());
+    await poller.refresh();
+    mockFetchOpenPrs.mockResolvedValue([inMyCourt]);
+    await poller.refresh();
+
+    expect(mockNotify).toHaveBeenCalledTimes(1);
+  });
+
+  it('notifies for a new PR after a restart, because the list was seeded before', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+
+    const s = store();
+    await createPoller(cfg, s).refresh();
+    mockFetchOpenPrs.mockResolvedValue([inMyCourt]);
+    await createPoller(cfg, s).refresh();
+
+    expect(mockNotify).toHaveBeenCalledTimes(1);
+  });
+
+  it('seeds again when the scope changes, so switching to org is quiet', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+
+    const s = store();
+    await createPoller(cfg, s).refresh();
+    mockFetchOpenPrs.mockResolvedValue([inMyCourt]);
+    await createPoller({ ...cfg, scope: 'org' }, s).refresh();
+
+    expect(mockNotify).not.toHaveBeenCalled();
+  });
+
+  it('seeds the Others\' PRs list on its first successful fetch, not before', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+    const othersPr = pr({ number: 20, author: 'alice', commits: [{
+      oid: 'a1', committedDate: '2026-09-10T00:00:00Z',
+      authorLogin: 'alice', authorEmail: null, messageHeadline: 'PT-9: work', parentCount: 1,
+    }] });
+
+    const poller = createPoller(cfg, store());
+    mockFetchReviewingPrs.mockRejectedValueOnce(new Error('rate limited'));
+    await poller.refresh();
+    mockFetchReviewingPrs.mockResolvedValue([othersPr]);
+    await poller.refresh();
+    expect(mockNotify).not.toHaveBeenCalled();
+
+    mockFetchReviewingPrs.mockResolvedValue([othersPr, { ...othersPr, number: 21 }]);
+    await poller.refresh();
+    expect(mockNotify).toHaveBeenCalledTimes(1);
+    expect(String(mockNotify.mock.calls[0]?.[0])).toContain('#21');
+  });
+
+  // An org search a token is not yet SSO-authorized for comes back with every
+  // PR left out; seeding that empty list would announce them all later.
+  it('does not seed a list that came back partial, and says so on the board', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+
+    const s = store();
+    const poller = createPoller(cfg, s);
+    mockFetchOpenPrs.mockResolvedValue(Object.assign([], { partial: '3 PRs could not be read' }));
+    await poller.refresh();
+    expect(poller.snapshot()?.error).toContain('Your PRs: 3 PRs could not be read');
+
+    mockFetchOpenPrs.mockResolvedValue([inMyCourt]);
+    await poller.refresh();
+    expect(mockNotify).not.toHaveBeenCalled();
+    expect(poller.snapshot()?.error).toBeNull();
   });
 
   it('stays quiet while a PR sits in the same bucket poll after poll', async () => {
@@ -524,6 +599,30 @@ describe('reviewing PRs', () => {
     expect(board?.myCourtCount).toBe(1);
     expect(board?.reviewCourtCount).toBe(1);
     expect(board?.yourCourtCount).toBe(2);
+  });
+
+  it('reclassifies the kept Others\' PRs at the current time while the fetch keeps failing', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+      mockFetchReviewingPrs.mockResolvedValueOnce([
+        theirPr({ number: 10, updatedAt: '2026-09-10T00:00:00Z' }),
+      ]);
+      const poller = createPoller(cfg, store());
+      await poller.refresh();
+      expect(poller.snapshot()?.reviewing[0]?.bucket).toBe('review-needs-you');
+
+      vi.setSystemTime(new Date('2026-10-21T12:00:00Z'));
+      mockFetchReviewingPrs.mockRejectedValueOnce(new Error('boom'));
+      await poller.refresh();
+
+      const board = poller.snapshot();
+      expect(board?.reviewing[0]?.bucket).toBe('review-quiet');
+      expect(board?.reviewCourtCount).toBe(0);
+      expect(board?.error).toBe("Others' PRs not refreshed — boom");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows an empty Others\' PRs list with a warning when it fails on the first poll', async () => {

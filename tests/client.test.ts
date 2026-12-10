@@ -126,6 +126,29 @@ describe('mapPullRequest — author and update time', () => {
   });
 });
 
+describe('mapPullRequest — review threads', () => {
+  const threadNode = (opener: unknown) => ({
+    ...baseNode,
+    reviewThreads: { nodes: [{
+      isResolved: false,
+      opener,
+      comments: { nodes: [{ createdAt: '2026-09-08T00:00:00Z', author: { login: 'alice' } }] },
+    }] },
+  });
+
+  it('maps who started the thread and who spoke last', () => {
+    const pr = mapPullRequest(threadNode({ nodes: [{ author: { login: 'bob' } }] }));
+    expect(pr.threads).toEqual([{
+      isResolved: false, startedBy: 'bob',
+      lastCommentAuthor: 'alice', lastCommentAt: '2026-09-08T00:00:00Z',
+    }]);
+  });
+
+  it('leaves the opener unknown when it is missing', () => {
+    expect(mapPullRequest(threadNode(undefined)).threads[0]?.startedBy).toBeNull();
+  });
+});
+
 describe('fetchReviewingPrs', () => {
   const cfg: Config = {
     repoPath: '/tmp', owner: 'paranext', name: 'paranext-core',
@@ -151,7 +174,7 @@ describe('fetchReviewingPrs', () => {
     return queries;
   };
 
-  afterEach(() => { vi.unstubAllGlobals(); });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it('searches reviewed-by and commenter, excluding the user own PRs', async () => {
     const queries = stubSearch({});
@@ -171,6 +194,51 @@ describe('fetchReviewingPrs', () => {
         : new Response(JSON.stringify({ data: { search: { nodes: [] } } }), { status: 200 });
     }));
     await expect(fetchReviewingPrs(cfg)).rejects.toThrow(/500/);
+  });
+
+  // A token not SSO-authorized for one repo gets that repo's PRs back as null
+  // nodes, with an error naming them, alongside everything it can read.
+  it('keeps the readable PRs when GitHub reports a partial error', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      data: { search: { nodes: [node('paranext/paranext-core', 1), null] } },
+      errors: [{
+        message: 'Resource protected by organization SAML enforcement.',
+        path: ['search', 'nodes', 1],
+      }],
+    }), { status: 200 })));
+    const prs = await fetchReviewingPrs(cfg);
+    expect(prs.map((p) => p.number)).toEqual([1]);
+    expect(prs.partial).toMatch(/1 PR could not be read.*SAML/);
+  });
+
+  it('marks nothing partial when every PR was readable', async () => {
+    stubSearch({ 'reviewed-by:': [node('paranext/paranext-core', 1)] });
+    expect((await fetchReviewingPrs(cfg)).partial).toBeUndefined();
+  });
+
+  // An error inside a PR nulls only part of it: mapping it anyway would drop
+  // the user's approval, say, and misfile the PR.
+  it('fails when an error nulls a field inside a PR', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      data: { search: { nodes: [{ ...node('paranext/paranext-core', 1), reviews: null }] } },
+      errors: [{ message: 'Timeout on reviews', path: ['search', 'nodes', 0, 'reviews'] }],
+    }), { status: 200 })));
+    await expect(fetchReviewingPrs(cfg)).rejects.toThrow('Timeout on reviews');
+  });
+
+  it('fails when an error has no path to a null PR', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      data: { search: { nodes: [node('paranext/paranext-core', 1)] } },
+      errors: [{ message: 'Something odd' }],
+    }), { status: 200 })));
+    await expect(fetchReviewingPrs(cfg)).rejects.toThrow('Something odd');
+  });
+
+  it('fails when the error leaves the search itself empty', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      data: { search: null }, errors: [{ message: 'Something went wrong' }],
+    }), { status: 200 })));
+    await expect(fetchReviewingPrs(cfg)).rejects.toThrow('Something went wrong');
   });
 
   it('searches the whole org when scope is org', async () => {

@@ -52,8 +52,18 @@ describe('verdict cache', () => {
 describe('notification dedupe', () => {
   const NOW = new Date('2026-09-11T12:00:00Z');
 
-  it('does not notify for a PR with no recorded state yet', () => {
-    expect(store().shouldNotify(K, 'needs-your-response', NOW)).toBe(false);
+  it('notifies for a PR first seen in a notify-worthy key', () => {
+    expect(store().shouldNotify(K, 'needs-your-response', NOW)).toBe(true);
+  });
+
+  it('does not notify for a PR first seen while its list is being seeded', () => {
+    expect(store().shouldNotify(K, 'needs-your-response', NOW, true)).toBe(false);
+  });
+
+  it('still notifies a known PR that moves while its list is being seeded', () => {
+    const s = store();
+    s.recordObserved(K, 'waiting-on-reviewer');
+    expect(s.shouldNotify(K, 'needs-your-response', NOW, true)).toBe(true);
   });
 
   it('notifies when a PR first seen elsewhere later moves into a notify-worthy key', () => {
@@ -139,6 +149,36 @@ describe('notification dedupe', () => {
     s.recordNotified(K, 'asked-no-looks-stale', NOW);
     const later = new Date('2026-09-11T13:00:00Z');
     expect(s.shouldNotify(K, 'asked-no-looks-stale', later)).toBe(false);
+  });
+});
+
+describe('seeded lists', () => {
+  it('starts with no list seeded', () => {
+    expect(store().isSeeded('own@repo:paranext/paranext-core')).toBe(false);
+  });
+
+  it('remembers a seeded list by name only', () => {
+    const s = store();
+    s.markSeeded('own@repo:paranext/paranext-core');
+    expect(s.isSeeded('own@repo:paranext/paranext-core')).toBe(true);
+    expect(s.isSeeded('own@org:paranext')).toBe(false);
+  });
+
+  it('survives a restart', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prd-store-'));
+    const path = join(dir, 'test.db');
+
+    const first = openStore(path, HOME);
+    first.markSeeded('reviewing@org:paranext');
+    first.close();
+
+    const second = openStore(path, HOME);
+    try {
+      expect(second.isSeeded('reviewing@org:paranext')).toBe(true);
+    } finally {
+      second.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

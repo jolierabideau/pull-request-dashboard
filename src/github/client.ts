@@ -15,6 +15,7 @@ export function mapPullRequest(node: GqlNode): PrInput {
     updatedAt: node.updatedAt ?? '',
     isDraft: node.isDraft,
     headOid: node.headRefOid,
+    baseRef: node.baseRefName ?? 'main',
     mergeable: node.mergeable,
     mergeStateStatus: node.mergeStateStatus,
     reviews: (node.reviews?.nodes ?? []).map((r: GqlNode) => ({
@@ -43,6 +44,7 @@ export function mapPullRequest(node: GqlNode): PrInput {
         return last
           ? {
               isResolved: t.isResolved,
+              startedBy: t.opener?.nodes?.[0]?.author?.login ?? null,
               lastCommentAuthor: last.author?.login ?? 'unknown',
               lastCommentAt: last.createdAt,
             }
@@ -82,15 +84,42 @@ function mapStatusContext(c: GqlNode): CheckContext {
 const searchScope = (cfg: Config): string =>
   cfg.scope === 'org' ? `org:${cfg.owner}` : `repo:${cfg.owner}/${cfg.name}`;
 
+/**
+ * PRs a search returned. `partial`, when set, says some PRs came back
+ * unreadable (a repo the token is not SSO-authorized for, say) and were left
+ * out, so the list is incomplete.
+ */
+export type PrList = PrInput[] & { partial?: string };
+
+interface GqlError { message: string; path?: (string | number)[] }
+
 /** Each search returns at most 50 PRs, so ask for the most recently updated ones. */
-async function searchPrs(q: string): Promise<PrInput[]> {
-  const data = await graphql<{ search: { nodes: GqlNode[] } }>(
+async function searchPrs(q: string): Promise<PrList> {
+  const { data, errors } = await graphql<{ search: { nodes: (GqlNode | null)[] } | null }>(
     LIST_QUERY, { q: `${q} sort:updated-desc` },
   );
-  return data.search.nodes.filter((n) => n.number !== undefined).map(mapPullRequest);
+  const nodes = data.search?.nodes;
+  const messages = errors.map((e) => e.message).join('; ');
+  if (!nodes) throw new Error(messages || 'GitHub returned no search results.');
+  // The only error tolerated is one that nulls a whole PR the token may not
+  // read. An error deeper in a PR (its reviews, say) would leave that PR
+  // looking emptier than it is and misfile it, so it fails the search.
+  const wholeNode = (e: GqlError): boolean => e.path?.length === 3
+    && e.path[0] === 'search' && e.path[1] === 'nodes'
+    && typeof e.path[2] === 'number' && nodes[e.path[2]] === null;
+  if (!errors.every(wholeNode)) throw new Error(messages);
+
+  const readable = nodes.filter((n): n is GqlNode => n !== null && n.number !== undefined);
+  const prs: PrList = readable.map(mapPullRequest);
+  const hidden = nodes.length - readable.length;
+  if (hidden > 0) {
+    prs.partial = `${hidden} PR${hidden === 1 ? '' : 's'} could not be read`
+      + (messages ? ` — ${messages}` : '');
+  }
+  return prs;
 }
 
-export function fetchOpenPrs(cfg: Config): Promise<PrInput[]> {
+export function fetchOpenPrs(cfg: Config): Promise<PrList> {
   return searchPrs(`${searchScope(cfg)} is:pr is:open author:${cfg.me}`);
 }
 
@@ -100,7 +129,7 @@ export function fetchOpenPrs(cfg: Config): Promise<PrInput[]> {
  * concurrently and their results are merged by PR identity. If either search
  * fails the whole fetch fails, rather than returning a partial list.
  */
-export async function fetchReviewingPrs(cfg: Config): Promise<PrInput[]> {
+export async function fetchReviewingPrs(cfg: Config): Promise<PrList> {
   const base = `${searchScope(cfg)} is:pr is:open -author:${cfg.me}`;
   const [reviewed, commented] = await Promise.all([
     searchPrs(`${base} reviewed-by:${cfg.me}`),
@@ -111,14 +140,18 @@ export async function fetchReviewingPrs(cfg: Config): Promise<PrInput[]> {
     const key = prKey(pr.repo, pr.number);
     if (!byKey.has(key)) byKey.set(key, pr);
   }
-  return [...byKey.values()];
+  const merged: PrList = [...byKey.values()];
+  const partial = [reviewed.partial, commented.partial].filter(Boolean).join('; ');
+  if (partial) merged.partial = partial;
+  return merged;
 }
 
+/** The query's data and any errors GitHub returned alongside it. */
 async function graphql<T>(
   query: string,
   variables: Record<string, unknown>,
   retried = false,
-): Promise<T> {
+): Promise<{ data: T; errors: GqlError[] }> {
   const response = await fetch('https://api.github.com/graphql', {
     method: 'POST',
     headers: {
@@ -136,8 +169,11 @@ async function graphql<T>(
     throw new Error(`GitHub returned ${response.status} ${response.statusText}`);
   }
 
-  const body = (await response.json()) as { data?: T; errors?: { message: string }[] };
-  if (body.errors?.length) throw new Error(body.errors.map((e) => e.message).join('; '));
-  if (!body.data) throw new Error('GitHub returned no data.');
-  return body.data;
+  const body = (await response.json()) as { data?: T | null; errors?: GqlError[] };
+  const errors = body.errors ?? [];
+  if (!body.data) {
+    throw new Error(errors.map((e) => e.message).join('; ') || 'GitHub returned no data.');
+  }
+  // The caller decides which errors still leave the data usable.
+  return { data: body.data, errors };
 }

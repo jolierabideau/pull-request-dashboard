@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classifyReviewing } from '../src/rules/reviewing.js';
 import { lastActivityOf } from '../src/rules/activity.js';
-import type { CommitInput, Config, PrInput, ReviewInput } from '../src/types.js';
+import type { CommitInput, Config, PrInput, ReviewInput, ThreadInput } from '../src/types.js';
 
 const cfg: Config = {
   repoPath: '/tmp', owner: 'paranext', name: 'paranext-core',
@@ -19,7 +19,7 @@ const commit = (over: Partial<CommitInput>): CommitInput => ({
 
 const pr = (over: Partial<PrInput>): PrInput => ({
   repo: 'paranext/paranext-core', number: 1, title: 't', url: 'u',
-  author: ALICE, updatedAt: '2026-09-10T00:00:00Z', isDraft: false, headOid: 'abc',
+  author: ALICE, updatedAt: '2026-09-10T00:00:00Z', isDraft: false, headOid: 'abc', baseRef: 'main',
   mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
   reviews: [], comments: [], commits: [commit({})], threads: [], checks: [], ...over,
 });
@@ -27,6 +27,11 @@ const pr = (over: Partial<PrInput>): PrInput => ({
 const review = (over: Partial<ReviewInput>): ReviewInput => ({
   id: 'r1', author: cfg.me, state: 'COMMENTED',
   submittedAt: '2026-09-05T00:00:00Z', bodyText: '', lastEditedAt: null, ...over,
+});
+
+const thread = (over: Partial<ThreadInput>): ThreadInput => ({
+  isResolved: false, startedBy: cfg.me, lastCommentAuthor: cfg.me,
+  lastCommentAt: '2026-09-05T00:00:00Z', ...over,
 });
 
 const footer = (waitingOn: string) =>
@@ -205,7 +210,7 @@ describe('classifyReviewing — approved', () => {
   it('flips to needs-you when the author replies in a review thread afterwards', () => {
     const result = classify(pr({
       reviews: [approval],
-      threads: [{ isResolved: false, lastCommentAuthor: ALICE, lastCommentAt: '2026-09-08T00:00:00Z' }],
+      threads: [thread({ startedBy: cfg.me, lastCommentAuthor: ALICE, lastCommentAt: '2026-09-08T00:00:00Z' })],
     }));
     expect(result.bucket).toBe('review-needs-you');
   });
@@ -215,11 +220,58 @@ describe('classifyReviewing — approved', () => {
     expect(result.bucket).not.toBe('review-approved');
   });
 
-  it('uses the newest review, so a later comment review ends the approval', () => {
+  // GitHub keeps an approval through later comment reviews, and Reviewable
+  // posts every reply to a discussion as one.
+  it('stays approved after a later comment review by the user', () => {
     const result = classify(pr({
       reviews: [approval, review({ id: 'r2', submittedAt: '2026-09-06T00:00:00Z' })],
     }));
+    expect(result.bucket).toBe('review-approved');
+    expect(result.displayTime).toBe('2026-09-05T00:00:00Z');
+  });
+
+  it('ends the approval when the user later requests changes', () => {
+    const result = classify(pr({
+      reviews: [approval, review({
+        id: 'r2', state: 'CHANGES_REQUESTED', submittedAt: '2026-09-06T00:00:00Z',
+      })],
+    }));
     expect(result.bucket).toBe('review-waiting-on-author');
+  });
+
+  it('stays approved when the user answered the author after approving', () => {
+    const result = classify(pr({
+      reviews: [approval, review({ id: 'r2', submittedAt: '2026-09-07T00:00:00Z' })],
+      comments: [{ author: ALICE, createdAt: '2026-09-06T00:00:00Z' }],
+    }));
+    expect(result.bucket).toBe('review-approved');
+  });
+
+  it('flips to needs-you when the author replies to a later comment review', () => {
+    const result = classify(pr({
+      reviews: [approval, review({ id: 'r2', submittedAt: '2026-09-06T00:00:00Z' })],
+      comments: [{ author: ALICE, createdAt: '2026-09-07T00:00:00Z' }],
+    }));
+    expect(result.bucket).toBe('review-needs-you');
+  });
+
+  it('flips to needs-you when the user\'s later reply was in another reviewer\'s thread', () => {
+    const result = classify(pr({
+      reviews: [approval],
+      threads: [
+        thread({ startedBy: cfg.me, lastCommentAuthor: ALICE, lastCommentAt: '2026-09-07T00:00:00Z' }),
+        thread({ startedBy: 'bob', lastCommentAuthor: cfg.me, lastCommentAt: '2026-09-08T00:00:00Z' }),
+      ],
+    }));
+    expect(result.bucket).toBe('review-needs-you');
+  });
+
+  it('stays approved when the author replies only in another reviewer\'s thread', () => {
+    const result = classify(pr({
+      reviews: [approval],
+      threads: [thread({ startedBy: 'bob', lastCommentAuthor: ALICE, lastCommentAt: '2026-09-08T00:00:00Z' })],
+    }));
+    expect(result.bucket).toBe('review-approved');
   });
 });
 
@@ -263,7 +315,7 @@ describe('classifyReviewing — last activity', () => {
 
   it('counts the user being the last commenter of a thread', () => {
     const result = classify(pr({
-      threads: [{ isResolved: false, lastCommentAuthor: cfg.me, lastCommentAt: '2026-09-09T00:00:00Z' }],
+      threads: [thread({ lastCommentAuthor: cfg.me, lastCommentAt: '2026-09-09T00:00:00Z' })],
       commits: [commit({ committedDate: '2026-09-06T00:00:00Z' })],
     }));
     expect(result.bucket).toBe('review-waiting-on-author');
@@ -299,13 +351,57 @@ describe('classifyReviewing — last activity', () => {
     expect(result.bucket).toBe('review-waiting-on-author');
   });
 
+  it('ignores the author replying in a thread another reviewer started', () => {
+    const result = classify(pr({
+      reviews: [review({ submittedAt: '2026-09-05T00:00:00Z' })],
+      threads: [thread({ startedBy: 'bob', lastCommentAuthor: ALICE, lastCommentAt: '2026-09-08T00:00:00Z' })],
+    }));
+    expect(result.bucket).toBe('review-waiting-on-author');
+  });
+
+  it('still needs you after the user replies only in another reviewer\'s thread', () => {
+    const result = classify(pr({
+      reviews: [review({ submittedAt: '2026-09-05T00:00:00Z' })],
+      threads: [
+        thread({ lastCommentAuthor: ALICE, lastCommentAt: '2026-09-07T00:00:00Z' }),
+        thread({ startedBy: 'bob', lastCommentAuthor: cfg.me, lastCommentAt: '2026-09-08T00:00:00Z' }),
+      ],
+    }));
+    expect(result.bucket).toBe('review-needs-you');
+  });
+
+  it('needs you when the author replies in a thread the user started', () => {
+    const result = classify(pr({
+      reviews: [review({ submittedAt: '2026-09-05T00:00:00Z' })],
+      threads: [thread({ lastCommentAuthor: ALICE, lastCommentAt: '2026-09-08T00:00:00Z' })],
+    }));
+    expect(result.bucket).toBe('review-needs-you');
+    expect(result.receipts).toContain(`${ALICE} replied after your last review`);
+  });
+
+  it('needs you when the author opens a thread of their own', () => {
+    const result = classify(pr({
+      reviews: [review({ submittedAt: '2026-09-05T00:00:00Z' })],
+      threads: [thread({ startedBy: ALICE, lastCommentAuthor: ALICE, lastCommentAt: '2026-09-08T00:00:00Z' })],
+    }));
+    expect(result.bucket).toBe('review-needs-you');
+  });
+
+  it('counts a thread whose opener is unknown', () => {
+    const result = classify(pr({
+      reviews: [review({ submittedAt: '2026-09-05T00:00:00Z' })],
+      threads: [thread({ startedBy: null, lastCommentAuthor: ALICE, lastCommentAt: '2026-09-08T00:00:00Z' })],
+    }));
+    expect(result.bucket).toBe('review-needs-you');
+  });
+
   it('ignores other reviewers', () => {
     const result = classify(pr({
       reviews: [review({ submittedAt: '2026-09-05T00:00:00Z' }), review({
         id: 'bob', author: 'bob', submittedAt: '2026-09-08T00:00:00Z',
       })],
       comments: [{ author: 'carol', createdAt: '2026-09-09T00:00:00Z' }],
-      threads: [{ isResolved: false, lastCommentAuthor: 'bob', lastCommentAt: '2026-09-10T00:00:00Z' }],
+      threads: [thread({ startedBy: 'bob', lastCommentAuthor: 'bob', lastCommentAt: '2026-09-10T00:00:00Z' })],
     }));
     expect(result.bucket).toBe('review-waiting-on-author');
   });
@@ -332,7 +428,7 @@ describe('classifyReviewing — shape', () => {
 describe('lastActivityOf', () => {
   it('counts thread replies only when asked to', () => {
     const input = pr({
-      threads: [{ isResolved: false, lastCommentAuthor: cfg.me, lastCommentAt: '2026-09-09T00:00:00Z' }],
+      threads: [thread({ lastCommentAuthor: cfg.me, lastCommentAt: '2026-09-09T00:00:00Z' })],
     });
     expect(lastActivityOf(input, cfg.me, { commits: false, threads: false })).toBeNull();
     expect(lastActivityOf(input, cfg.me, { commits: false, threads: true })?.at)

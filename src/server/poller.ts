@@ -166,6 +166,8 @@ export interface Poller {
 
 export function createPoller(cfg: Config, store: Store): Poller {
   let board: Board | null = null;
+  // The last Others' PRs fetched, reclassified each poll while their search fails.
+  let lastReviewing: PrInput[] = [];
   let timer: NodeJS.Timeout | null = null;
   let generation = 0;
   let stopped = false;
@@ -197,22 +199,36 @@ export function createPoller(cfg: Config, store: Store): Poller {
       // No branch-to-PR correlation is asserted: the GraphQL query does not
       // fetch headRefName, so there is nothing honest to match branches on.
       const branches = readBranches(cfg.repoPath, new Set<string>());
-      const next = buildBoard(
-        prs, branches, store, cfg, new Date(),
-        reviewingResult.status === 'fulfilled' ? reviewingResult.value : [],
-      );
-      if (reviewingResult.status === 'rejected') {
-        // The Others' PRs list is kept from the previous board rather than
-        // blanked, and the board says so.
-        next.reviewing = board?.reviewing ?? [];
-        next.error = `Others' PRs not refreshed — ${errorMessage(reviewingResult.reason)}`;
-        sortItems(next);
-        countCourts(next);
-      }
+      if (superseded()) return;
+      if (reviewingResult.status === 'fulfilled') lastReviewing = reviewingResult.value;
+      // A failed Others' PRs search keeps the last list rather than blanking it,
+      // and the board says so.
+      const next = buildBoard(prs, branches, store, cfg, new Date(), lastReviewing);
+      const ownPartial = prs.partial;
+      const reviewingPartial = reviewingResult.status === 'fulfilled'
+        ? reviewingResult.value.partial
+        : undefined;
+      const problems = [
+        ownPartial && `Your PRs: ${ownPartial}`,
+        reviewingResult.status === 'rejected'
+          && `Others' PRs not refreshed — ${errorMessage(reviewingResult.reason)}`,
+        reviewingPartial && `Others' PRs: ${reviewingPartial}`,
+      ].filter((p): p is string => typeof p === 'string' && p !== '');
+      if (problems.length > 0) next.error = problems.join('; ');
 
       await attachVerdicts(next, prs, store);
       if (superseded()) return;
-      sendNotifications(next, store, cfg, record);
+      const lists = seedNames(cfg);
+      sendNotifications(next, store, cfg, record, {
+        own: !store.isSeeded(lists.own),
+        reviewing: !store.isSeeded(lists.reviewing),
+      });
+      // A list with PRs left out is not a baseline: seeding it would announce
+      // every one of them as new once they can be read.
+      if (!ownPartial) store.markSeeded(lists.own);
+      if (reviewingResult.status === 'fulfilled' && !reviewingPartial) {
+        store.markSeeded(lists.reviewing);
+      }
       next.notifications = [...log];
       next.epoch = epoch;
       commit(next);
@@ -283,17 +299,28 @@ async function attachVerdicts(
   countCourts(board);
 }
 
+/**
+ * Names each PR list by what it searches, so switching `scope` seeds the list
+ * again instead of announcing every PR the wider search turns up.
+ */
+function seedNames(cfg: Config): { own: string; reviewing: string } {
+  const scope = cfg.scope === 'org' ? `org:${cfg.owner}` : `repo:${cfg.owner}/${cfg.name}`;
+  return { own: `own@${scope}`, reviewing: `reviewing@${scope}` };
+}
+
 function sendNotifications(
   board: Board,
   store: Store,
   cfg: Config,
   record: (event: Omit<NotificationEvent, 'id' | 'at'>) => void,
+  seeding: { own: boolean; reviewing: boolean },
 ): void {
   const now = new Date();
   for (const item of [...board.items, ...board.reviewing]) {
     const key = notifyKey(item, cfg, now);
     const id = prKey(item.repo, item.number);
-    if (store.shouldNotify(id, key, now)) {
+    const listSeeding = item.role === 'reviewer' ? seeding.reviewing : seeding.own;
+    if (store.shouldNotify(id, key, now, listSeeding)) {
       const repoName = item.repo.split('/')[1] ?? item.repo;
       const body = item.role === 'reviewer'
         ? `review needed: ${item.title}`
