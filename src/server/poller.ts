@@ -204,9 +204,17 @@ export function createPoller(cfg: Config, store: Store): Poller {
       // A failed Others' PRs search keeps the last list rather than blanking it,
       // and the board says so.
       const next = buildBoard(prs, branches, store, cfg, new Date(), lastReviewing);
-      if (reviewingResult.status === 'rejected') {
-        next.error = `Others' PRs not refreshed — ${errorMessage(reviewingResult.reason)}`;
-      }
+      const ownPartial = prs.partial;
+      const reviewingPartial = reviewingResult.status === 'fulfilled'
+        ? reviewingResult.value.partial
+        : undefined;
+      const problems = [
+        ownPartial && `Your PRs: ${ownPartial}`,
+        reviewingResult.status === 'rejected'
+          && `Others' PRs not refreshed — ${errorMessage(reviewingResult.reason)}`,
+        reviewingPartial && `Others' PRs: ${reviewingPartial}`,
+      ].filter((p): p is string => typeof p === 'string' && p !== '');
+      if (problems.length > 0) next.error = problems.join('; ');
 
       await attachVerdicts(next, prs, store);
       if (superseded()) return;
@@ -215,8 +223,12 @@ export function createPoller(cfg: Config, store: Store): Poller {
         own: !store.isSeeded(lists.own),
         reviewing: !store.isSeeded(lists.reviewing),
       });
-      store.markSeeded(lists.own);
-      if (reviewingResult.status === 'fulfilled') store.markSeeded(lists.reviewing);
+      // A list with PRs left out is not a baseline: seeding it would announce
+      // every one of them as new once they can be read.
+      if (!ownPartial) store.markSeeded(lists.own);
+      if (reviewingResult.status === 'fulfilled' && !reviewingPartial) {
+        store.markSeeded(lists.reviewing);
+      }
       next.notifications = [...log];
       next.epoch = epoch;
       commit(next);

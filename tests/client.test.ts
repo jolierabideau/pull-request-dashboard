@@ -199,14 +199,39 @@ describe('fetchReviewingPrs', () => {
   // A token not SSO-authorized for one repo gets that repo's PRs back as null
   // nodes, with an error naming them, alongside everything it can read.
   it('keeps the readable PRs when GitHub reports a partial error', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
       data: { search: { nodes: [node('paranext/paranext-core', 1), null] } },
-      errors: [{ message: 'Resource protected by organization SAML enforcement.' }],
+      errors: [{
+        message: 'Resource protected by organization SAML enforcement.',
+        path: ['search', 'nodes', 1],
+      }],
     }), { status: 200 })));
     const prs = await fetchReviewingPrs(cfg);
     expect(prs.map((p) => p.number)).toEqual([1]);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('SAML'));
+    expect(prs.partial).toMatch(/1 PR could not be read.*SAML/);
+  });
+
+  it('marks nothing partial when every PR was readable', async () => {
+    stubSearch({ 'reviewed-by:': [node('paranext/paranext-core', 1)] });
+    expect((await fetchReviewingPrs(cfg)).partial).toBeUndefined();
+  });
+
+  // An error inside a PR nulls only part of it: mapping it anyway would drop
+  // the user's approval, say, and misfile the PR.
+  it('fails when an error nulls a field inside a PR', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      data: { search: { nodes: [{ ...node('paranext/paranext-core', 1), reviews: null }] } },
+      errors: [{ message: 'Timeout on reviews', path: ['search', 'nodes', 0, 'reviews'] }],
+    }), { status: 200 })));
+    await expect(fetchReviewingPrs(cfg)).rejects.toThrow('Timeout on reviews');
+  });
+
+  it('fails when an error has no path to a null PR', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      data: { search: { nodes: [node('paranext/paranext-core', 1)] } },
+      errors: [{ message: 'Something odd' }],
+    }), { status: 200 })));
+    await expect(fetchReviewingPrs(cfg)).rejects.toThrow('Something odd');
   });
 
   it('fails when the error leaves the search itself empty', async () => {

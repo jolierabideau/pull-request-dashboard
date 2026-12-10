@@ -255,6 +255,17 @@ describe('classifyReviewing — approved', () => {
     expect(result.bucket).toBe('review-needs-you');
   });
 
+  it('flips to needs-you when the user\'s later reply was in another reviewer\'s thread', () => {
+    const result = classify(pr({
+      reviews: [approval],
+      threads: [
+        thread({ startedBy: cfg.me, lastCommentAuthor: ALICE, lastCommentAt: '2026-09-07T00:00:00Z' }),
+        thread({ startedBy: 'bob', lastCommentAuthor: cfg.me, lastCommentAt: '2026-09-08T00:00:00Z' }),
+      ],
+    }));
+    expect(result.bucket).toBe('review-needs-you');
+  });
+
   it('stays approved when the author replies only in another reviewer\'s thread', () => {
     const result = classify(pr({
       reviews: [approval],
@@ -346,6 +357,17 @@ describe('classifyReviewing — last activity', () => {
       threads: [thread({ startedBy: 'bob', lastCommentAuthor: ALICE, lastCommentAt: '2026-09-08T00:00:00Z' })],
     }));
     expect(result.bucket).toBe('review-waiting-on-author');
+  });
+
+  it('still needs you after the user replies only in another reviewer\'s thread', () => {
+    const result = classify(pr({
+      reviews: [review({ submittedAt: '2026-09-05T00:00:00Z' })],
+      threads: [
+        thread({ lastCommentAuthor: ALICE, lastCommentAt: '2026-09-07T00:00:00Z' }),
+        thread({ startedBy: 'bob', lastCommentAuthor: cfg.me, lastCommentAt: '2026-09-08T00:00:00Z' }),
+      ],
+    }));
+    expect(result.bucket).toBe('review-needs-you');
   });
 
   it('needs you when the author replies in a thread the user started', () => {

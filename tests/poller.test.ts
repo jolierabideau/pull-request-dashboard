@@ -310,6 +310,24 @@ describe('notifications', () => {
     expect(String(mockNotify.mock.calls[0]?.[0])).toContain('#21');
   });
 
+  // An org search a token is not yet SSO-authorized for comes back with every
+  // PR left out; seeding that empty list would announce them all later.
+  it('does not seed a list that came back partial, and says so on the board', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+
+    const s = store();
+    const poller = createPoller(cfg, s);
+    mockFetchOpenPrs.mockResolvedValue(Object.assign([], { partial: '3 PRs could not be read' }));
+    await poller.refresh();
+    expect(poller.snapshot()?.error).toContain('Your PRs: 3 PRs could not be read');
+
+    mockFetchOpenPrs.mockResolvedValue([inMyCourt]);
+    await poller.refresh();
+    expect(mockNotify).not.toHaveBeenCalled();
+    expect(poller.snapshot()?.error).toBeNull();
+  });
+
   it('stays quiet while a PR sits in the same bucket poll after poll', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
