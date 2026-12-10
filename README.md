@@ -23,7 +23,7 @@ data. You can run exactly this yourself before configuring anything.*
 | See what the board looks like, with no setup | `npm install && npm run demo` |
 | Track my own PRs | Configure `config.json`, then `npm run dev` |
 | Understand why a PR landed in a bucket | Read the receipts on its card — every verdict explains itself |
-| Stop a PR nagging me from "not asked" | Click **Posted to Discord** on the card |
+| Stop a PR nagging me from "not asked" | Click **Mark as posted to Discord** on the card |
 | Change how PRs are classified | Edit a rule in `src/rules/`, add a fixture test |
 | Check my changes didn't break classification | `npm test && npm run typecheck` |
 | Refresh the captured PRs the tests run against | `npx tsx scripts/capture-fixtures.ts 2717 2720 …` |
@@ -100,7 +100,7 @@ The second tab, **Others' PRs**, lists open PRs written by other people that *yo
 reviewed or commented on, sorted by whose turn it is. Only PRs you have already touched
 appear: a review that was requested of you but that you have never opened, reviewed or
 commented on is deliberately **not** included. A card shows the author ("by alice") next
-to the repo name and has no Posted to Discord button.
+to the repo name and has no Mark as posted to Discord button.
 
 | Bucket | What puts a PR here |
 | --- | --- |
@@ -154,7 +154,7 @@ all complete and passing, and no dot means the PR has no checks at all. A rolled
 `FAILURE` is not trusted on its own, because a run that was merely *cancelled* rolls
 up that way.
 
-**Posted to Discord.** On "not asked yet" and draft cards, this button stamps the PR as
+**Mark as posted to Discord.** On "not asked yet" and draft cards, this button stamps the PR as
 asked-for-review and starts the staleness clock. That moves it to "asked, nobody has
 looked" and stops it reading as something you've forgotten to send out. The stamp is
 local to your database, not anything posted to GitHub or Discord for you.

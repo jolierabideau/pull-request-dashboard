@@ -55,3 +55,37 @@ export function headlineText(board: {
   if (reviews > 0) parts.push(`${reviews} ${reviews === 1 ? 'review' : 'reviews'} waiting on you`);
   return parts.length === 0 ? 'Nothing needs you right now' : parts.join(' · ');
 }
+
+/** Labels for the check dot, which judges every check on the head commit. */
+export const CHECK_LABEL: Record<'fail' | 'pending' | 'pass', string> = {
+  fail: 'Checks failing', pending: 'Checks running', pass: 'Checks passing',
+};
+
+type AgeUnit = 'minute' | 'hour' | 'day';
+
+/** How long ago `iso` was, with the rounding the card's short age uses. */
+export function ageAmount(iso: string, now: number): { n: number; unit: AgeUnit } {
+  const hours = (now - Date.parse(iso)) / 3_600_000;
+  if (hours < 1) return { n: Math.max(1, Math.round(hours * 60)), unit: 'minute' };
+  if (hours < 48) return { n: Math.round(hours), unit: 'hour' };
+  return { n: Math.round(hours / 24), unit: 'day' };
+}
+
+/** What a card's age measures; it differs by bucket (see `done(...)` in src/rules). */
+const AGE_EVENT: Record<string, string> = {
+  'ready-to-merge': 'the approving review',
+  'needs-your-response': "the reviewer's latest activity",
+  'waiting-on-reviewer': 'your latest activity',
+  'asked-no-looks': 'you posted it to Discord',
+  'review-needs-you': "the author's latest activity",
+  'review-waiting-on-author': 'your latest review or comment',
+  'review-approved': 'you approved',
+  'review-quiet': 'the last activity',
+};
+
+/** Tooltip for a card's age, e.g. "6 days since the reviewer's latest activity". */
+export function ageTooltip(bucket: string, iso: string | null, now: number): string | undefined {
+  if (iso === null) return undefined;
+  const { n, unit } = ageAmount(iso, now);
+  return `${n} ${unit}${n === 1 ? '' : 's'} since ${AGE_EVENT[bucket] ?? 'the last activity'}`;
+}

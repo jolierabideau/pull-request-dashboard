@@ -43,7 +43,7 @@ describe('classify — drafts', () => {
     }))).toBe('draft');
   });
 
-  // The "Posted to Discord" button renders on draft cards; before this it
+  // The "Mark as posted to Discord" button renders on draft cards; before this it
   // stamped the store and changed nothing on screen.
   it('lets a draft you have posted for review reach asked-no-looks', () => {
     expect(bucketOf(pr({ isDraft: true }), { discordPostedAt: '2026-09-11T09:00:00Z' }))

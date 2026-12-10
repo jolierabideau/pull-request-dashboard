@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headlineText } from '../client/src/buckets.js';
+import { ageTooltip, CHECK_LABEL, headlineText } from '../client/src/buckets.js';
 
 const b = (...buckets: string[]) => buckets.map((bucket) => ({ bucket }));
 
@@ -26,5 +26,36 @@ describe('headlineText', () => {
   it('shows a single part with nothing repeated', () => {
     expect(headlineText({ items: b('ready-to-merge', 'ready-to-merge'), reviewing: [] }))
       .toBe('2 ready to merge');
+  });
+});
+
+describe('ageTooltip', () => {
+  const NOW = Date.parse('2026-09-11T12:00:00Z');
+
+  it('has no tooltip when the card has no age', () => {
+    expect(ageTooltip('draft', null, NOW)).toBeUndefined();
+  });
+
+  it('spells out days and names the event for the bucket', () => {
+    expect(ageTooltip('needs-your-response', '2026-09-05T12:00:00Z', NOW))
+      .toBe("6 days since the reviewer's latest activity");
+  });
+
+  it('uses the singular unit and the Discord event', () => {
+    expect(ageTooltip('asked-no-looks', '2026-09-11T11:00:00Z', NOW))
+      .toBe('1 hour since you posted it to Discord');
+  });
+
+  it('uses minutes under an hour', () => {
+    expect(ageTooltip('review-approved', '2026-09-11T11:30:00Z', NOW))
+      .toBe('30 minutes since you approved');
+  });
+});
+
+describe('CHECK_LABEL', () => {
+  it('labels each check state', () => {
+    expect(CHECK_LABEL).toEqual({
+      fail: 'Checks failing', pending: 'Checks running', pass: 'Checks passing',
+    });
   });
 });

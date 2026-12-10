@@ -20,7 +20,7 @@ describe('demo board', () => {
     expect(DEMO_NOW.toISOString()).toBe('2026-09-11T12:00:00.000Z');
   });
 
-  // What the "Posted to Discord" button does, via the store the demo server
+  // What the "Mark as posted to Discord" button does, via the store the demo server
   // holds open: the PR has to actually leave "not asked" for the button to be
   // worth advertising in the README.
   it('moves a PR out of not-asked when it is marked posted to Discord', () => {
