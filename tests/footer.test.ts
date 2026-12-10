@@ -43,6 +43,18 @@ describe('parseFooter', () => {
     });
   });
 
+  it('splits an Oxford-comma list without inventing an "and" login', () => {
+    expect(parseFooter(
+      'Reviewable status: all files reviewed, 3 unresolved discussions (waiting on alice, bob, and carol).',
+    )?.waitingOn).toEqual(['alice', 'bob', 'carol']);
+  });
+
+  it('splits a list without an Oxford comma', () => {
+    expect(parseFooter(
+      'Reviewable status: all files reviewed, 3 unresolved discussions (waiting on alice, bob and carol).',
+    )?.waitingOn).toEqual(['alice', 'bob', 'carol']);
+  });
+
   // The case the spec originally got wrong: resolution and court are
   // independent. PR #2338.
   it('parses resolved discussions that still have someone waiting', () => {

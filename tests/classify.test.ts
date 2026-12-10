@@ -135,6 +135,15 @@ describe('classify — court from the footer', () => {
     }))).toBe('needs-your-response');
   });
 
+  it('a footer naming me last after an Oxford comma is my court', () => {
+    expect(bucketOf(pr({
+      reviews: [review({
+        submittedAt: '2026-09-09T00:00:00Z',
+        bodyText: 'Reviewable status: all files reviewed, 2 unresolved discussions (waiting on katherinejensen00, merchako, and jolierabideau).',
+      })],
+    }))).toBe('needs-your-response');
+  });
+
   // PR #2338: resolved discussions still waiting on a reviewer.
   it('resolved discussions still waiting on a reviewer is their court', () => {
     expect(bucketOf(pr({
