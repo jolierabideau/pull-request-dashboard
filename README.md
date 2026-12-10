@@ -209,8 +209,8 @@ state.
 
 ### Single repo or many
 
-Each of `orgs` and `repos` becomes one GitHub search (`org:` terms, then `repo:` terms), so
-a longer list costs one extra query, not one per repo. To track one repo only, name it in
+All `orgs` and `repos` entries go into a single GitHub search (`org:` terms, then `repo:`
+terms), so a longer list costs no extra queries. To track one repo only, name it in
 `repos` and point `localRepoPaths` at its clone:
 
 ```json
@@ -248,8 +248,9 @@ leak into the list. Folders that aren't git clones, or whose `origin` isn't on G
 skipped silently. `localRepoPaths` entries are always kept. Each repo's own default branch
 (read from `origin/HEAD`, falling back to `main`) is hidden from the list, not just `main`.
 
-If your own-PR search returns 50 results, GitHub's per-search cap, the board says so: only
-the 50 most recently updated PRs are shown.
+If your own-PR search (the My PRs tab) returns 50 results, GitHub's per-search cap, the
+board says so: only the 50 most recently updated PRs are shown. The Others' PRs search has
+no such note.
 
 **Upgrading.** The old keys `owner`, `name`, `repoPath` and `scope` are gone. A config that
 still has any of them fails at startup with a message spelling out the replacement, which
