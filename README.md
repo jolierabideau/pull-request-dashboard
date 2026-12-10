@@ -52,7 +52,7 @@ the real board (`npm run dev`).
 | --- | --- |
 | **Node 22+** | Needed even for the demo: `npm install` builds the `better-sqlite3` native module, and an older Node fails at that step. |
 | **GitHub CLI, logged in** | The server reads your token from `gh auth token` at startup. Run `gh auth login` first. No token is ever stored in this repo. |
-| **A local clone of your home repo** | The branch list reads it with `git -C`. Nothing is written to it. |
+| **Local clones of your repos** | Optional. The branch list reads them with `git -C`. Nothing is written to them. |
 | **`ANTHROPIC_API_KEY`** | Optional. Used only to break ties on ambiguous reviews — see [Review escalation](#review-escalation). |
 | **A browser that allows notifications** | Optional. Native `osascript` notifications are macOS-only; browser notifications work everywhere. See [Known limits](#known-limits). |
 
@@ -68,7 +68,8 @@ Open <http://localhost:5173>.
 
 `npm run dev` starts two processes: the API on port 5174 and the Vite dev server on
 5173, which proxies `/api` to the API. On startup the server prints which login and
-repo it is tracking — check that line says *you*.
+orgs and repos it is tracking, and how many local clones it found
+(`Tracking <you> across <orgs, repos> (<N> local clones)`) — check that line says *you*.
 
 ## The buckets
 
@@ -87,7 +88,7 @@ click open.
 | **Not asked yet** | No review activity has ever happened and you haven't posted it for review. |
 | **Drafts** | A draft nobody has reviewed. Stays quiet — unless you mark it posted, which moves it to "asked, nobody has looked". |
 
-Below the buckets is a plain list of your **local branches**, with `— upstream gone`
+Below the buckets is a plain list of your **local branches**, grouped by repo, with `— upstream gone`
 marked on any whose remote has been deleted. It is deliberately not a claim about
 unsubmitted work: the GraphQL query doesn't fetch `headRefName`, so there's no honest
 way to match a branch to its PR. A gone upstream is the only distinction the data
@@ -163,8 +164,8 @@ or "ready to merge", when another person's PR arrives in "needs your review", an
 Discord-posted PR goes stale. They are debounced 15
 minutes and only re-fire when a PR actually changes state, so a PR sitting still stays
 quiet. The first time a list is fetched (your PRs, or Others' PRs, for the configured
-`scope`), PRs already in those states are recorded without notifying, so a fresh install,
-an upgrade or a switch to `"scope": "org"` is quiet. After that, a new PR that turns up
+searched orgs and repos), PRs already in those states are recorded without notifying, so a
+fresh install, an upgrade or a change to `orgs` or `repos` (say, from one repo to many) is quiet. After that, a new PR that turns up
 already in one of those states notifies, including across restarts. Clicking one opens the PR.
 
 On every OS, click **Enable notifications** under the headline to get them as browser
@@ -181,28 +182,80 @@ behind a banner saying so, and keeps retrying every 30s rather than blanking out
 
 ## Configuration
 
-`config.json` is gitignored, so your copy stays yours. Every field is required except `scope` and `quietAfterDays`.
+`config.json` is gitignored, so your copy stays yours. `me`, `botLogins`, `pollIntervalMs` and `staleAfterHours` are required, and you need at least one entry in `orgs` or `repos`. Everything else is optional.
 
 | Field | Meaning |
 | --- | --- |
-| `repoPath` | Absolute path to your local clone of the home repo. Used for the branch list. |
-| `owner` / `name` | Your home repo, e.g. `paranext` / `paranext-core`. With the default scope this is the only repo polled. |
-| `scope` | Optional. `"repo"` (the default) tracks your PRs in `owner`/`name` only; `"org"` tracks your open PRs in every repo of `owner`. |
+| `orgs` | Optional. GitHub org logins, e.g. `["paranext", "sillsdev"]`. Your PRs in every repo of each org are tracked. |
+| `repos` | Optional. Individual repos as `owner/name`, e.g. `["paranext/paranext-core"]`. Use this to track a repo without its whole org. You need at least one entry across `orgs` and `repos`. |
+| `localRepoRoots` | Optional. Folders holding your clones. Each folder's immediate subdirectories are scanned for git clones, and the branch list is built from the ones that match `orgs` or `repos`. |
+| `localRepoPaths` | Optional. Paths to individual clones. These are always kept, whether or not they match `orgs` or `repos`. |
+| `homeRepo` | Optional. `owner/name`. Only needed to carry Discord "posted" stamps from before multi-repo support onto this repo. Leave it out on a fresh install. |
 | `me` | **Your** GitHub login. This is what "your court" is measured against. |
 | `botLogins` | Logins whose reviews and comments don't count as human activity. |
 | `pollIntervalMs` | How often to poll GitHub. Minimum 30000; 180000 (3 min) is the default. |
 | `staleAfterHours` | How long a PR sits unlooked-at before the Discord nudge goes stale. |
 | `quietAfterDays` | Optional. Days without activity after which another person's PR moves to "Gone quiet" on the Others' PRs tab. A positive number; defaults to 30. |
 
-The example file ships with placeholders in angle brackets for the two fields that
+The example file ships with placeholders in angle brackets for the fields that
 must be yours. The server refuses to start while any placeholder is left in place, and
-refuses to start if `repoPath` doesn't exist — both produce a message naming the field.
+refuses to start if a `localRepoRoots` or `localRepoPaths` entry doesn't exist — both
+produce a message naming the field.
 
-With `"scope": "org"`, every card carries a small muted label with its repo name
-(`paratext-10-studio #202 …`) — shown on every card, in either scope — and notifications
-are titled the same way. A PR is identified by repo plus number, so two repos that both
-have a #205 stay separate, including their Discord stamps and notification state. The
-branch list still covers only the home repo's clone at `repoPath`.
+Every card carries a small muted label with its repo name (`paratext-10-studio #202 …`),
+and notifications are titled the same way. A PR is identified by repo plus number, so two
+repos that both have a #205 stay separate, including their Discord stamps and notification
+state.
+
+### Single repo or many
+
+Each of `orgs` and `repos` becomes one GitHub search (`org:` terms, then `repo:` terms), so
+a longer list costs one extra query, not one per repo. To track one repo only, name it in
+`repos` and point `localRepoPaths` at its clone:
+
+```json
+{
+  "repos": ["paranext/paranext-core"],
+  "localRepoPaths": ["<absolute path to your paranext-core clone>"],
+  "me": "<your-github-login>",
+  "botLogins": ["devin-ai-integration", "dependabot", "github-actions"],
+  "pollIntervalMs": 180000,
+  "staleAfterHours": 48
+}
+```
+
+To track several orgs, list them in `orgs` and point `localRepoRoots` at the folder that
+holds your clones:
+
+```json
+{
+  "orgs": ["paranext", "sillsdev"],
+  "localRepoRoots": ["<absolute path to the folder holding your clones>"],
+  "me": "<your-github-login>",
+  "botLogins": ["devin-ai-integration", "dependabot", "github-actions"],
+  "pollIntervalMs": 180000,
+  "staleAfterHours": 48
+}
+```
+
+You can mix the two: `orgs` plus a few `repos` from other orgs, and `localRepoRoots`
+plus `localRepoPaths`. Leave out both `localRepoRoots` and `localRepoPaths` and the branch
+list is simply off; the PR board works the same.
+
+Scanned roots are filtered: a clone is kept only if its owner is in `orgs` or its
+`owner/name` is in `repos` (case-insensitive), so a folder of unrelated checkouts doesn't
+leak into the list. Folders that aren't git clones, or whose `origin` isn't on GitHub, are
+skipped silently. `localRepoPaths` entries are always kept. Each repo's own default branch
+(read from `origin/HEAD`, falling back to `main`) is hidden from the list, not just `main`.
+
+If your own-PR search returns 50 results, GitHub's per-search cap, the board says so: only
+the 50 most recently updated PRs are shown.
+
+**Upgrading.** The old keys `owner`, `name`, `repoPath` and `scope` are gone. A config that
+still has any of them fails at startup with a message spelling out the replacement, which
+for a single-repo setup is `repos`, `localRepoPaths` and `homeRepo` lines. Delete the old
+keys and add those. `homeRepo` keeps your existing Discord "posted" stamps attached to
+that repo.
 
 Environment overrides, all optional:
 
@@ -283,5 +336,5 @@ an authenticated `gh`.
 - **`gh` is required at startup.** If it's missing or logged out, the server exits
   with an actionable message rather than running blind. Demo mode doesn't need it.
 - **Branches aren't matched to PRs.** See [The buckets](#the-buckets).
-- **The branch list is home-repo only.** With `"scope": "org"` the PRs span the org, but the
-  branches still come from the single clone at `repoPath`.
+- **A clone of a personal fork groups under your name.** A clone is keyed by its `origin`
+  remote, so a fork reads as `<you>/<name>` and its branch heading won't match any card.
