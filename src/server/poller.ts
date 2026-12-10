@@ -266,7 +266,8 @@ export function createPoller(cfg: Config, store: Store): Poller {
             yourCourtCount: 0,
             myCourtCount: 0,
             reviewCourtCount: 0,
-            fetchedAt: new Date().toISOString(),
+            // Never had a good poll: no data, so no time it is from.
+            fetchedAt: null,
             stale: true,
             error: message,
             notifications: [...log],

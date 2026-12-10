@@ -110,6 +110,8 @@ export interface Classification {
   bucket: Bucket;
   receipts: string[];
   displayTime: string | null;
+  /** What `displayTime` measures, for the age tooltip, e.g. "the approving review". */
+  ageEvent: string | null;
   escalate: EscalationReason | null;
   /** Which review the escalation is about. Non-null exactly when escalate is. */
   escalateReviewId: string | null;

@@ -23,7 +23,7 @@ data. You can run exactly this yourself before configuring anything.*
 | See what the board looks like, with no setup | `npm install && npm run demo` |
 | Track my own PRs | Configure `config.json`, then `npm run dev` |
 | Understand why a PR landed in a bucket | Read the receipts on its card — every verdict explains itself |
-| Stop a PR nagging me from "not asked" | Click **Posted to Discord** on the card |
+| Stop a PR nagging me from "not asked" | Click **Mark as posted to Discord** on the card |
 | Change how PRs are classified | Edit a rule in `src/rules/`, add a fixture test |
 | Check my changes didn't break classification | `npm test && npm run typecheck` |
 | Refresh the captured PRs the tests run against | `npx tsx scripts/capture-fixtures.ts 2717 2720 …` |
@@ -73,9 +73,9 @@ orgs and repos it is tracking, and how many local clones it found
 
 ## The buckets
 
-Every open PR lands in exactly one bucket. The first three are **your court** — they
-are what the "N in your court" headline counts, they render expanded, and they are the
-ones that can raise a notification. The rest collapse to a one-line summary you can
+Every open PR lands in exactly one bucket. The first three are the ones that need you —
+the headline names them, they render expanded, and they are the ones that can raise a
+notification. The rest collapse behind a **Show N** link you can
 click open.
 
 | Bucket | What puts a PR here |
@@ -100,7 +100,7 @@ The second tab, **Others' PRs**, lists open PRs written by other people that *yo
 reviewed or commented on, sorted by whose turn it is. Only PRs you have already touched
 appear: a review that was requested of you but that you have never opened, reviewed or
 commented on is deliberately **not** included. A card shows the author ("by alice") next
-to the repo name and has no Posted to Discord button.
+to the repo name and has no Mark as posted to Discord button.
 
 | Bucket | What puts a PR here |
 | --- | --- |
@@ -137,10 +137,10 @@ fetched, so a thread reply counts
 only while it is the thread's latest comment: a later reply by someone else hides it.
 Issue comments and reviews carry no addressee, so all of the author's count.
 
-The headline counts both tabs: **N in your court** is your own PRs that need you plus the
-reviews waiting on you. Under it, a one-line summary breaks that down ("2 on your PRs · 1
-review waiting on you", or "Nothing waiting on you"), and each tab label carries its own
-count, so you never have to open a tab to learn whether work is waiting there. The tab you
+The headline covers both tabs and names each bucket that needs you, leaving out the empty
+ones: "1 blocked · 2 need your response · 1 ready to merge · 1 review waiting on you", or
+"Nothing needs you right now". Each tab label also carries its own count, so you never have
+to open a tab to learn whether work is waiting there. The tab you
 last used is remembered in your browser; the default is My PRs.
 
 ## Using the board
@@ -154,7 +154,7 @@ all complete and passing, and no dot means the PR has no checks at all. A rolled
 `FAILURE` is not trusted on its own, because a run that was merely *cancelled* rolls
 up that way.
 
-**Posted to Discord.** On "not asked yet" and draft cards, this button stamps the PR as
+**Mark as posted to Discord.** On "not asked yet" and draft cards, this button stamps the PR as
 asked-for-review and starts the staleness clock. That moves it to "asked, nobody has
 looked" and stops it reading as something you've forgotten to send out. The stamp is
 local to your database, not anything posted to GitHub or Discord for you.
@@ -168,7 +168,7 @@ searched orgs and repos), PRs already in those states are recorded without notif
 fresh install, an upgrade or a change to `orgs` or `repos` (say, from one repo to many) is quiet. After that, a new PR that turns up
 already in one of those states notifies, including across restarts. Clicking one opens the PR.
 
-On every OS, click **Enable notifications** under the headline to get them as browser
+On every OS, click **Enable notifications** at the bottom of the page to get them as browser
 notifications. The server decides when to notify; the open board shows each new one once
 (however many tabs are open), and a board you open fresh shows no backlog. After the
 server restarts, notifications it fires are shown as usual. They work

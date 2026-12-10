@@ -49,6 +49,8 @@ describe('classifyReviewing — Reviewable footer', () => {
     expect(result.bucket).toBe('review-needs-you');
     expect(result.receipts).toContain('Reviewable is waiting on you');
     expect(result.displayTime).toBe('2026-09-06T00:00:00Z');
+    // The time is the footer review's, which need not be the author's.
+    expect(result.ageEvent).toBe(`${ALICE}'s Reviewable review`);
   });
 
   it('waits on the author when the footer names the author', () => {

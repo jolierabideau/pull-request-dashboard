@@ -43,7 +43,7 @@ describe('classify — drafts', () => {
     }))).toBe('draft');
   });
 
-  // The "Posted to Discord" button renders on draft cards; before this it
+  // The "Mark as posted to Discord" button renders on draft cards; before this it
   // stamped the store and changed nothing on screen.
   it('lets a draft you have posted for review reach asked-no-looks', () => {
     expect(bucketOf(pr({ isDraft: true }), { discordPostedAt: '2026-09-11T09:00:00Z' }))
@@ -85,6 +85,18 @@ describe('classify — drafts', () => {
 describe('classify — mechanical blocks', () => {
   it('puts a conflicting non-draft first', () => {
     expect(bucketOf(pr({ mergeStateStatus: 'DIRTY' }))).toBe('blocked-mechanically');
+  });
+
+  it('adds no conflict receipt off ready-to-merge while mergeability is being computed', () => {
+    const result = classify(pr({ mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' }), none, cfg, NOW);
+    expect(result.receipts.join(' ')).not.toMatch(/conflict/i);
+  });
+
+  it('still blocks on a failing check while mergeability is unknown', () => {
+    expect(bucketOf(pr({
+      mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN',
+      checks: [{ name: 'Test', status: 'COMPLETED', conclusion: 'FAILURE' }],
+    }))).toBe('blocked-mechanically');
   });
 
   it('puts a failing check first', () => {
@@ -135,6 +147,15 @@ describe('classify — court from the footer', () => {
     }))).toBe('needs-your-response');
   });
 
+  it('a footer naming me last after an Oxford comma is my court', () => {
+    expect(bucketOf(pr({
+      reviews: [review({
+        submittedAt: '2026-09-09T00:00:00Z',
+        bodyText: 'Reviewable status: all files reviewed, 2 unresolved discussions (waiting on katherinejensen00, merchako, and jolierabideau).',
+      })],
+    }))).toBe('needs-your-response');
+  });
+
   // PR #2338: resolved discussions still waiting on a reviewer.
   it('resolved discussions still waiting on a reviewer is their court', () => {
     expect(bucketOf(pr({
@@ -177,6 +198,33 @@ describe('classify — court from the footer', () => {
 });
 
 describe('classify — approvals', () => {
+  const complete = 'Reviewable status:  complete! all files reviewed, all discussions resolved.';
+
+  it('warns on a ready-to-merge card that conflicts are not checked yet', () => {
+    const result = classify(pr({
+      mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN',
+      reviews: [review({ state: 'APPROVED', submittedAt: '2026-09-09T00:00:00Z', bodyText: complete })],
+    }), none, cfg, NOW);
+    expect(result.bucket).toBe('ready-to-merge');
+    expect(result.receipts).toContain('merge conflicts not checked yet');
+  });
+
+  it('times an approval from the approving review', () => {
+    const result = classify(pr({
+      reviews: [review({ state: 'APPROVED', submittedAt: '2026-09-09T00:00:00Z', bodyText: complete })],
+    }), none, cfg, NOW);
+    expect(result.displayTime).toBe('2026-09-09T00:00:00Z');
+    expect(result.ageEvent).toBe('the approving review');
+  });
+
+  it('does not credit an approval when the footer alone says ready', () => {
+    const result = classify(pr({
+      reviews: [review({ state: 'COMMENTED', submittedAt: '2026-09-09T00:00:00Z', bodyText: complete })],
+    }), none, cfg, NOW);
+    expect(result.bucket).toBe('ready-to-merge');
+    expect(result.ageEvent).toBe("the reviewer's latest activity");
+  });
+
   it('a complete! approval is ready to merge', () => {
     expect(bucketOf(pr({
       reviews: [review({

@@ -31,13 +31,13 @@ export function classifyReviewing(pr: PrInput, cfg: Config, now: Date): Classifi
   const quietDays = Math.floor((now.getTime() - Date.parse(pr.updatedAt)) / MS_PER_DAY);
   if (quietDays > (cfg.quietAfterDays ?? DEFAULT_QUIET_AFTER_DAYS)) {
     receipts.push(`no activity for ${quietDays} days`);
-    return done('review-quiet', receipts, pr.updatedAt);
+    return done('review-quiet', receipts, pr.updatedAt, 'the last activity');
   }
 
   // 2. Someone else's draft is not ready for review.
   if (pr.isDraft) {
     receipts.push('draft — not waiting on you');
-    return done('review-waiting-on-author', receipts, null);
+    return done('review-waiting-on-author', receipts, null, null);
   }
 
   // 3. A Reviewable footer is a snapshot: it decides only while nothing by the
@@ -50,10 +50,10 @@ export function classifyReviewing(pr: PrInput, cfg: Config, now: Date): Classifi
     if (!stale) {
       if (waitingOn.includes(me)) {
         receipts.push('Reviewable is waiting on you');
-        return done('review-needs-you', receipts, review.submittedAt);
+        return done('review-needs-you', receipts, review.submittedAt, `${review.author}'s Reviewable review`);
       }
       receipts.push(`Reviewable is waiting on ${waitingOn.join(' and ')}`);
-      return done('review-waiting-on-author', receipts, review.submittedAt);
+      return done('review-waiting-on-author', receipts, review.submittedAt, `${review.author}'s Reviewable review`);
     }
   }
 
@@ -65,7 +65,7 @@ export function classifyReviewing(pr: PrInput, cfg: Config, now: Date): Classifi
     const authorComment = lastActivityOf(pr, author, { commits: false, threads: true, threadsWith: me });
     if (authorComment === null || (mineToAuthor !== null && authorComment.at <= mineToAuthor.at)) {
       receipts.push(`you approved; nothing new from ${author} since`);
-      return done('review-approved', receipts, myVerdict.submittedAt);
+      return done('review-approved', receipts, myVerdict.submittedAt, 'you approved');
     }
   }
 
@@ -77,15 +77,15 @@ export function classifyReviewing(pr: PrInput, cfg: Config, now: Date): Classifi
         ? `${author} ${verb}; you have not acted yet`
         : `${author} ${verb} after your last review`,
     );
-    return done('review-needs-you', receipts, theirs.at);
+    return done('review-needs-you', receipts, theirs.at, `${author}'s latest activity`);
   }
   if (mineToAuthor === null) {
     receipts.push(`no recent activity found from you or ${author}`);
-    return done('review-waiting-on-author', receipts, null);
+    return done('review-waiting-on-author', receipts, null, null);
   }
   const verb = mineToAuthor.what === 'commented' ? 'commented' : 'reviewed';
   receipts.push(`you ${verb} after ${author}'s last activity`);
-  return done('review-waiting-on-author', receipts, mineToAuthor.at);
+  return done('review-waiting-on-author', receipts, mineToAuthor.at, 'your latest review or comment');
 }
 
 /** The newest submitted review, by anyone, that carries a Reviewable footer. */
@@ -111,8 +111,13 @@ function latestVerdictReview(pr: PrInput, login: string): ReviewInput | null {
     .at(-1) ?? null;
 }
 
-function done(bucket: Reviewing, receipts: string[], displayTime: string | null): Classification {
+function done(
+  bucket: Reviewing,
+  receipts: string[],
+  displayTime: string | null,
+  ageEvent: string | null,
+): Classification {
   return {
-    bucket, receipts, displayTime, escalate: null, escalateReviewId: null, verdict: null,
+    bucket, receipts, displayTime, ageEvent, escalate: null, escalateReviewId: null, verdict: null,
   };
 }

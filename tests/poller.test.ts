@@ -715,6 +715,27 @@ describe('reviewing PRs', () => {
     expect(board?.items).toHaveLength(1);
   });
 
+  it('has no fetchedAt when the very first poll fails', async () => {
+    mockFetchOpenPrs.mockRejectedValueOnce(new Error('boom'));
+    const poller = createPoller(cfg, store());
+    await poller.refresh();
+
+    const board = poller.snapshot();
+    expect(board?.stale).toBe(true);
+    expect(board?.fetchedAt).toBeNull();
+  });
+
+  it('keeps the last good fetchedAt when a later poll fails', async () => {
+    const poller = createPoller(cfg, store());
+    await poller.refresh();
+    const good = poller.snapshot()?.fetchedAt;
+    mockFetchOpenPrs.mockRejectedValueOnce(new Error('boom'));
+    await poller.refresh();
+
+    expect(good).not.toBeNull();
+    expect(poller.snapshot()?.fetchedAt).toBe(good);
+  });
+
   it('goes stale and keeps the last good board when the own PRs fetch fails', async () => {
     mockFetchReviewingPrs.mockResolvedValueOnce([needsYou]);
     const poller = createPoller(cfg, store());

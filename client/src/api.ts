@@ -11,6 +11,8 @@ export interface BoardItem {
   bucket: string;
   receipts: string[];
   displayTime: string | null;
+  /** What `displayTime` measures, e.g. "the approving review". */
+  ageEvent: string | null;
   checkDot: 'fail' | 'pending' | 'pass' | 'none';
   verdict: { asks: string[] } | null;
 }

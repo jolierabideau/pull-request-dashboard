@@ -41,10 +41,10 @@ export function parseFooter(bodyText: string): Footer | null {
   };
 }
 
-/** "alice", "alice and bob", "alice, bob and carol" → login array. */
+/** "alice", "alice and bob", "alice, bob and carol", "alice, bob, and carol" → login array. */
 function splitNames(clause: string): string[] {
   return clause
-    .split(/,\s*|\s+and\s+/)
+    .split(/,\s*(?:and\s+)?|\s+and\s+/)
     .map((name) => name.trim())
     .filter((name) => name.length > 0);
 }
