@@ -29,7 +29,7 @@ style.textContent = `
   .repo { color: #8a867f; font-weight: 400; }
   .age { color: #8a867f; font-variant-numeric: tabular-nums; }
   .receipts, .asks { margin: 8px 0 0; padding-left: 18px; }
-  .receipts { font-size: 12px; color: #8a867f; }
+  .receipts { font-size: 12px; color: #6b6862; }
   .asks { font-size: 13px; color: #1c1b19; }
   button { margin-top: 10px; font: inherit; padding: 5px 10px; border-radius: 6px;
            border: 1px solid #d4d0c8; background: #fff; cursor: pointer; }
@@ -44,8 +44,7 @@ style.textContent = `
     .tab[aria-selected="true"] { background: #201f1c; border-color: #35332e; color: #ece9e3; }
     .badge { background: #ece9e3; color: #171614; }
     .card { background: #201f1c; border-color: #35332e; }
-    .receipts { color: #857f76; }
-    .asks { color: inherit; }
+    .receipts { color: #9b968d; }
     /* The banner sets its own palette in both schemes: inheriting body's
        colour over a fixed cream background made it unreadable in dark mode. */
     .banner { background: #3a2f12; border-color: #5c4a1d; color: #f2e4bb; }

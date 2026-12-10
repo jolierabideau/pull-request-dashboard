@@ -43,7 +43,13 @@ const count = (items: { bucket: string }[], bucket: string): number =>
 export function headlineText(board: {
   items: { bucket: string }[];
   reviewing: { bucket: string }[];
+  stale: boolean;
+  fetchedAt: string | null;
 }): string {
+  // An empty stale board never had good data (the first poll failed or has not
+  // run yet); "nothing needs you" would be a false all-clear above the banner.
+  const empty = board.items.length === 0 && board.reviewing.length === 0;
+  if (board.fetchedAt === null || (board.stale && empty)) return 'No data yet';
   const blocked = count(board.items, 'blocked-mechanically');
   const respond = count(board.items, 'needs-your-response');
   const ready = count(board.items, 'ready-to-merge');
