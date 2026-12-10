@@ -6,10 +6,11 @@ const FORMAT = '%(refname:short)\t%(upstream:track)\t%(upstream)';
 export function parseBranchLines(
   lines: string[],
   prBranchNames: Set<string>,
+  defaultBranch: string,
 ): BranchInput[] {
   return lines
     .map((line) => line.split('\t'))
-    .filter((parts) => (parts[0] ?? '') !== '' && parts[0] !== 'main')
+    .filter((parts) => (parts[0] ?? '') !== '' && parts[0] !== defaultBranch)
     .map(([name = '', track = '', upstream = '']) => ({
       name,
       upstreamGone: track.includes('[gone]'),
@@ -23,6 +24,7 @@ export function parseBranchLines(
 export function readBranches(
   repoPath: string,
   prBranchNames: Set<string>,
+  defaultBranch: string,
 ): BranchInput[] {
   try {
     const out = execFileSync(
@@ -30,7 +32,7 @@ export function readBranches(
       ['-C', repoPath, 'for-each-ref', '--format', FORMAT, 'refs/heads'],
       { encoding: 'utf8' },
     );
-    return parseBranchLines(out.split('\n'), prBranchNames);
+    return parseBranchLines(out.split('\n'), prBranchNames, defaultBranch);
   } catch {
     // Repo path missing or not a git repo: PR buckets still work.
     return [];
