@@ -26,7 +26,7 @@ export interface NotificationEvent {
 export interface Board {
   items: BoardItem[];
   reviewing: BoardItem[];
-  branches: { name: string; bucket: string }[];
+  branches: { name: string; bucket: string; repo: string }[];
   yourCourtCount: number;
   myCourtCount: number;
   reviewCourtCount: number;
