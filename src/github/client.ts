@@ -87,15 +87,28 @@ export const searchScope = (cfg: Config): string => [
   ...(cfg.repos ?? []).map((repo) => `repo:${repo}`),
 ].join(' ');
 
+/** The most PRs one search returns, as `first:` in LIST_QUERY. */
+export const SEARCH_CAP = 50;
+
+const capped = new WeakSet<PrInput[]>();
+
+/**
+ * Whether a search came back full and so was probably cut off. Decided from
+ * the raw nodes, since unreadable PRs are dropped from the list itself.
+ */
+export const hitSearchCap = (prs: PrInput[]): boolean => capped.has(prs);
+
 /** Each search returns at most 50 PRs, so ask for the most recently updated ones. */
 async function searchPrs(q: string): Promise<PrInput[]> {
   const data = await graphql<{ search: { nodes: GqlNode[] } }>(
     LIST_QUERY, { q: `${q} sort:updated-desc` },
   );
   // A PR the token may not read comes back as a null node.
-  return data.search.nodes
+  const prs = data.search.nodes
     .filter((n) => n !== null && n.number !== undefined)
     .map(mapPullRequest);
+  if (data.search.nodes.length >= SEARCH_CAP) capped.add(prs);
+  return prs;
 }
 
 export function fetchOpenPrs(cfg: Config): Promise<PrInput[]> {

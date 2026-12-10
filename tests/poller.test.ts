@@ -181,6 +181,16 @@ describe('branches from every clone', () => {
     expect(mockReadBranches).toHaveBeenCalledWith('/clones/a', new Set(), 'main');
     expect(mockReadBranches).toHaveBeenCalledWith('/clones/b', new Set(), 'master');
   });
+
+  it('hands every refresh the same clone cache, so known clones are not resolved again', async () => {
+    const poller = createPoller(cfg, openStore(':memory:', HOME));
+    await poller.refresh();
+    await poller.refresh();
+    const caches = mockDiscover.mock.calls.map((call) => (call as unknown[])[3]);
+    expect(caches).toHaveLength(2);
+    expect(caches[0]).toBeInstanceOf(Map);
+    expect(caches[1]).toBe(caches[0]);
+  });
 });
 
 describe('createPoller', () => {

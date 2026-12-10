@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchOpenPrs, fetchReviewingPrs, mapPullRequest } from '../src/github/client.js';
+import {
+  fetchOpenPrs, fetchReviewingPrs, hitSearchCap, mapPullRequest,
+} from '../src/github/client.js';
 import type { Config } from '../src/types.js';
 import { checkDot } from '../src/rules/checks.js';
 
@@ -207,6 +209,25 @@ describe('fetchReviewingPrs', () => {
     const prs = await fetchReviewingPrs(cfg);
     expect(prs.map((p) => p.number)).toEqual([1]);
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('SAML'));
+  });
+
+  it('reports a search that came back full as capped, even with unreadable PRs dropped', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const nodes = [
+      ...Array.from({ length: 49 }, (_, i) => node('paranext/paranext-core', i + 1)), null,
+    ];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      data: { search: { nodes } },
+      errors: [{ message: 'Resource protected by organization SAML enforcement.' }],
+    }), { status: 200 })));
+    const prs = await fetchOpenPrs(cfg);
+    expect(prs).toHaveLength(49);
+    expect(hitSearchCap(prs)).toBe(true);
+  });
+
+  it('does not report a short search as capped', async () => {
+    stubSearch({ 'is:pr': [node('paranext/paranext-core', 1)] });
+    expect(hitSearchCap(await fetchOpenPrs(cfg))).toBe(false);
   });
 
   it('fails when the error leaves the search itself empty', async () => {

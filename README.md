@@ -246,7 +246,7 @@ Scanned roots are filtered: a clone is kept only if its owner is in `orgs` or it
 `owner/name` is in `repos` (case-insensitive), so a folder of unrelated checkouts doesn't
 leak into the list. Folders that aren't git clones, or whose `origin` isn't on GitHub, are
 skipped silently. `localRepoPaths` entries are always kept. Each repo's own default branch
-(read from `origin/HEAD`, falling back to `main`) is hidden from the list, not just `main`.
+(read from `origin/HEAD`; without one, `master` if only `origin/master` exists, else `main`) is hidden from the list, not just `main`.
 
 If your own-PR search (the My PRs tab) returns 50 results, GitHub's per-search cap, the
 board says so: only the 50 most recently updated PRs are shown. The Others' PRs search has

@@ -3,9 +3,11 @@ import { classify } from '../rules/classify.js';
 import { classifyReviewing } from '../rules/reviewing.js';
 import { checkDot } from '../rules/checks.js';
 import { resolveEscalation } from '../claude/escalate.js';
-import { fetchOpenPrs, fetchReviewingPrs, searchScope } from '../github/client.js';
+import {
+  fetchOpenPrs, fetchReviewingPrs, hitSearchCap, SEARCH_CAP, searchScope,
+} from '../github/client.js';
 import { readBranches } from '../git/branches.js';
-import { discoverLocalRepos } from '../git/discover-repos.js';
+import { discoverLocalRepos, type ResolvedRepo } from '../git/discover-repos.js';
 import { notifyKey } from '../rules/notify.js';
 import { prKey } from '../pr-key.js';
 import { notify } from '../notify/osascript.js';
@@ -70,9 +72,6 @@ export interface Board {
   /** Identifies the server process; event ids restart when it changes. */
   epoch: string;
 }
-
-/** GitHub search results per query, as requested by the client. */
-const SEARCH_CAP = 50;
 
 const ORDER: Bucket[] = [
   'blocked-mechanically', 'needs-your-response', 'ready-to-merge',
@@ -156,7 +155,8 @@ export function buildBoard(
     fetchedAt: now.toISOString(),
     stale: false,
     // A search at the cap was probably cut off; say so rather than drop PRs silently.
-    error: prs.length >= SEARCH_CAP
+    // The list alone can come up short of the cap when unreadable PRs were dropped.
+    error: prs.length >= SEARCH_CAP || hitSearchCap(prs)
       ? `My PRs: only the ${SEARCH_CAP} most recently updated are shown`
       : null,
     notifications: [],
@@ -183,6 +183,8 @@ export function createPoller(cfg: Config, store: Store): Poller {
   let stopped = false;
   const epoch = randomUUID();
   const log: NotificationEvent[] = [];
+  // Each clone's identity and trunk, so a refresh only resolves folders it has not seen.
+  const resolvedClones = new Map<string, ResolvedRepo>();
   let nextEventId = 1;
   const record = (event: Omit<NotificationEvent, 'id' | 'at'>): void => {
     log.push({ ...event, id: nextEventId++, at: new Date().toISOString() });
@@ -212,6 +214,7 @@ export function createPoller(cfg: Config, store: Store): Poller {
       const clones = discoverLocalRepos(
         cfg.localRepoRoots ?? [], cfg.localRepoPaths ?? [],
         { orgs: cfg.orgs ?? [], repos: cfg.repos ?? [] },
+        resolvedClones,
       );
       for (const [key, { repoPath, defaultBranch }] of clones) {
         branches.push(
