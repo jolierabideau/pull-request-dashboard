@@ -81,8 +81,11 @@ function mapStatusContext(c: GqlNode): CheckContext {
   }
 }
 
-const searchScope = (cfg: Config): string =>
-  cfg.scope === 'org' ? `org:${cfg.owner}` : `repo:${cfg.owner}/${cfg.name}`;
+/** Org terms first, then repo terms: `org:a org:b repo:c/d`. */
+export const searchScope = (cfg: Config): string => [
+  ...(cfg.orgs ?? []).map((org) => `org:${org}`),
+  ...(cfg.repos ?? []).map((repo) => `repo:${repo}`),
+].join(' ');
 
 /** Each search returns at most 50 PRs, so ask for the most recently updated ones. */
 async function searchPrs(q: string): Promise<PrInput[]> {

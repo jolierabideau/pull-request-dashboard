@@ -151,7 +151,7 @@ describe('mapPullRequest — review threads', () => {
 
 describe('fetchReviewingPrs', () => {
   const cfg: Config = {
-    repoPath: '/tmp', owner: 'paranext', name: 'paranext-core',
+    orgs: ['paranext'],
     me: 'jolierabideau', botLogins: [], pollIntervalMs: 180000, staleAfterHours: 48,
   };
 
@@ -180,8 +180,8 @@ describe('fetchReviewingPrs', () => {
     const queries = stubSearch({});
     await fetchReviewingPrs(cfg);
     expect(queries.sort()).toEqual([
-      'repo:paranext/paranext-core is:pr is:open -author:jolierabideau commenter:jolierabideau sort:updated-desc',
-      'repo:paranext/paranext-core is:pr is:open -author:jolierabideau reviewed-by:jolierabideau sort:updated-desc',
+      'org:paranext is:pr is:open -author:jolierabideau commenter:jolierabideau sort:updated-desc',
+      'org:paranext is:pr is:open -author:jolierabideau reviewed-by:jolierabideau sort:updated-desc',
     ]);
   });
 
@@ -216,10 +216,15 @@ describe('fetchReviewingPrs', () => {
     await expect(fetchReviewingPrs(cfg)).rejects.toThrow('Something went wrong');
   });
 
-  it('searches the whole org when scope is org', async () => {
+  const reviewingQueries = async (config: Config): Promise<string[]> => {
     const queries = stubSearch({});
-    await fetchReviewingPrs({ ...cfg, scope: 'org' });
-    expect(queries.every((q) => q.startsWith('org:paranext is:pr is:open -author:'))).toBe(true);
+    await fetchReviewingPrs(config);
+    return queries;
+  };
+
+  it('scopes the reviewing searches to every configured org', async () => {
+    const queries = await reviewingQueries({ ...cfg, orgs: ['paranext', 'sillsdev'] });
+    expect(queries.every((q) => q.startsWith('org:paranext org:sillsdev is:pr is:open -author:'))).toBe(true);
   });
 
   it('merges both searches and drops PRs found by both', async () => {
@@ -236,7 +241,7 @@ describe('fetchReviewingPrs', () => {
 
 describe('fetchOpenPrs — search scope', () => {
   const cfg: Config = {
-    repoPath: '/tmp', owner: 'paranext', name: 'paranext-core',
+    orgs: ['paranext'],
     me: 'jolierabideau', botLogins: [], pollIntervalMs: 180000, staleAfterHours: 48,
   };
 
@@ -252,13 +257,17 @@ describe('fetchOpenPrs — search scope', () => {
 
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  it('searches the one repo by default', async () => {
-    expect(await searchedQuery(cfg))
+  it('searches every configured org in one query', async () => {
+    expect(await searchedQuery({ ...cfg, orgs: ['paranext', 'sillsdev'] }))
+      .toBe('org:paranext org:sillsdev is:pr is:open author:jolierabideau sort:updated-desc');
+  });
+  it('searches a single repo when only repos is set', async () => {
+    const { orgs: _drop, ...rest } = cfg;
+    expect(await searchedQuery({ ...rest, repos: ['paranext/paranext-core'] }))
       .toBe('repo:paranext/paranext-core is:pr is:open author:jolierabideau sort:updated-desc');
   });
-
-  it('searches the whole org when scope is org', async () => {
-    expect(await searchedQuery({ ...cfg, scope: 'org' }))
-      .toBe('org:paranext is:pr is:open author:jolierabideau sort:updated-desc');
+  it('mixes orgs and repos in one query', async () => {
+    expect(await searchedQuery({ ...cfg, orgs: ['paranext'], repos: ['sillsdev/fieldworks'] }))
+      .toBe('org:paranext repo:sillsdev/fieldworks is:pr is:open author:jolierabideau sort:updated-desc');
   });
 });
