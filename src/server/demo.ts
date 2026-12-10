@@ -18,13 +18,12 @@ import type { BranchInput, Config, PrInput } from '../types.js';
 const FIXTURES = [2717, 2720, 2664, 2742, 2795, 2796, 2687, 2635, 2180];
 
 /**
- * The config the fixtures were captured against. `repoPath` is never read:
- * demo mode supplies its own branches rather than shelling into a clone.
+ * The config the fixtures were captured against. No local repo roots or
+ * paths are set: demo mode supplies its own branches rather than shelling
+ * into a clone.
  */
 export const DEMO_CONFIG: Config = {
-  repoPath: '/nonexistent',
-  owner: 'paranext',
-  name: 'paranext-core',
+  orgs: ['paranext', 'sillsdev'],
   me: 'jolierabideau',
   botLogins: ['devin-ai-integration'],
   pollIntervalMs: 180_000,
@@ -40,11 +39,16 @@ export const DEMO_CONFIG: Config = {
 export const DEMO_NOW = new Date('2026-09-11T12:00:00Z');
 
 const DEMO_BRANCHES: BranchInput[] = [
-  { name: 'feature/paratext-sync', upstreamGone: false, aheadOfMain: 3, prNumber: null },
-  { name: 'fix/menu-crash', upstreamGone: true, aheadOfMain: 1, prNumber: null },
+  { repo: 'paranext/paranext-core', name: 'feature/paratext-sync', upstreamGone: false, aheadOfMain: 3, prNumber: null },
+  { repo: 'sillsdev/fieldworks', name: 'fix/menu-crash', upstreamGone: true, aheadOfMain: 1, prNumber: null },
 ];
 
-const DEMO_HOME_REPO = `${DEMO_CONFIG.owner}/${DEMO_CONFIG.name}`;
+// Demo-only: re-homes two captured PRs under a second org so the board spans
+// more than one. Their card links still point at the paranext-core URLs.
+const DEMO_REPO_OVERRIDES: Record<number, string> = {
+  2664: 'sillsdev/fieldworks',
+  2687: 'sillsdev/fieldworks',
+};
 
 /**
  * Fixtures captured before PRs carried a `repo`, `author` or review requests
@@ -56,7 +60,7 @@ const loadFixture = (n: number): PrInput => {
   ) as Partial<PrInput> & Pick<PrInput, 'url'>;
   return {
     ...fixture,
-    repo: fixture.repo ?? repoFromUrl(fixture.url),
+    repo: DEMO_REPO_OVERRIDES[n] ?? fixture.repo ?? repoFromUrl(fixture.url),
     author: fixture.author ?? DEMO_CONFIG.me,
     updatedAt: fixture.updatedAt ?? DEMO_NOW.toISOString(),
   } as PrInput;
@@ -69,7 +73,7 @@ const loadFixture = (n: number): PrInput => {
  * Discord state in pr-dashboard.db.
  */
 export function buildDemoBoard(store?: Store): Board {
-  const scratch = store ?? openStore(':memory:', DEMO_HOME_REPO);
+  const scratch = store ?? openStore(':memory:');
   try {
     return buildBoard(FIXTURES.map(loadFixture), DEMO_BRANCHES, scratch, DEMO_CONFIG, DEMO_NOW);
   } finally {
@@ -80,7 +84,7 @@ export function buildDemoBoard(store?: Store): Board {
 export async function serveDemo(port: number): Promise<void> {
   // Held open for the life of the process so that clicking "Posted to
   // Discord" actually moves the card, as it does on the real board.
-  const store = openStore(':memory:', DEMO_HOME_REPO);
+  const store = openStore(':memory:');
   let board = buildDemoBoard(store);
 
   const app = Fastify({ logger: false });

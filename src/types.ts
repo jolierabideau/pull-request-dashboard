@@ -70,6 +70,8 @@ export interface PrInput {
 }
 
 export interface BranchInput {
+  /** `owner/name` of the clone the branch lives in. */
+  repo: string;
   name: string;
   upstreamGone: boolean;
   aheadOfMain: number;
@@ -114,16 +116,25 @@ export interface Classification {
   verdict: ClaudeVerdict | null;
 }
 
-export type Scope = 'repo' | 'org';
-
 export interface Config {
-  /** The home repo's local clone; the branch list reads it. */
-  repoPath: string;
-  /** Owner of the home repo; also the org searched when `scope` is 'org'. */
-  owner: string;
-  name: string;
-  /** 'repo' tracks only owner/name; 'org' tracks every repo of `owner`. Defaults to 'repo'. */
-  scope?: Scope;
+  /** Orgs whose repos are all searched. */
+  orgs?: string[];
+  /**
+   * Individual repos to search, as `owner/name`. With `orgs` omitted this is
+   * the single-repo (multi-org off) setup. `orgs` and `repos` together must
+   * name at least one entry.
+   */
+  repos?: string[];
+  /** Each root's immediate subdirectories are scanned for git clones. */
+  localRepoRoots?: string[];
+  /** Individual clone paths, for repos outside any root above. */
+  localRepoPaths?: string[];
+  /**
+   * `owner/name` of the repo this dashboard tracked before multi-org support.
+   * Used only to carry pre-#5 Discord stamps forward; may be dropped once
+   * upgraded.
+   */
+  homeRepo?: string;
   me: string;
   botLogins: string[];
   pollIntervalMs: number;

@@ -4,7 +4,7 @@ import { lastActivityOf } from '../src/rules/activity.js';
 import type { CommitInput, Config, PrInput, ReviewInput, ThreadInput } from '../src/types.js';
 
 const cfg: Config = {
-  repoPath: '/tmp', owner: 'paranext', name: 'paranext-core',
+  orgs: ['paranext'],
   me: 'jolierabideau', botLogins: ['devin-ai-integration'],
   pollIntervalMs: 180000, staleAfterHours: 48,
 };

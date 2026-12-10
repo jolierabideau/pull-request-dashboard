@@ -81,8 +81,22 @@ function mapStatusContext(c: GqlNode): CheckContext {
   }
 }
 
-const searchScope = (cfg: Config): string =>
-  cfg.scope === 'org' ? `org:${cfg.owner}` : `repo:${cfg.owner}/${cfg.name}`;
+/** Org terms first, then repo terms: `org:a org:b repo:c/d`. */
+export const searchScope = (cfg: Config): string => [
+  ...(cfg.orgs ?? []).map((org) => `org:${org}`),
+  ...(cfg.repos ?? []).map((repo) => `repo:${repo}`),
+].join(' ');
+
+/** The most PRs one search returns, as `first:` in LIST_QUERY. */
+export const SEARCH_CAP = 50;
+
+const capped = new WeakSet<PrInput[]>();
+
+/**
+ * Whether a search came back full and so was probably cut off. Decided from
+ * the raw nodes, since unreadable PRs are dropped from the list itself.
+ */
+export const hitSearchCap = (prs: PrInput[]): boolean => capped.has(prs);
 
 /**
  * PRs a search returned. `partial`, when set, says some PRs came back
@@ -111,6 +125,7 @@ async function searchPrs(q: string): Promise<PrList> {
 
   const readable = nodes.filter((n): n is GqlNode => n !== null && n.number !== undefined);
   const prs: PrList = readable.map(mapPullRequest);
+  if (nodes.length >= SEARCH_CAP) capped.add(prs);
   const hidden = nodes.length - readable.length;
   if (hidden > 0) {
     prs.partial = `${hidden} PR${hidden === 1 ? '' : 's'} could not be read`

@@ -100,6 +100,15 @@ function BucketSections({ order, labels, items, asOf, onChange }: {
   );
 }
 
+// Map keeps insertion order, so repos appear in the order the server listed them.
+const groupByRepo = <T extends { repo: string }>(items: T[]): Map<string, T[]> => {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    groups.set(item.repo, [...(groups.get(item.repo) ?? []), item]);
+  }
+  return groups;
+};
+
 const formatFetchedAt = (iso: string | null): string => {
   if (iso === null) return 'an unknown time';
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -219,14 +228,19 @@ export function App() {
               we do not fetch headRefName, so we cannot tell which branches have
               PRs. The only distinction we can honestly draw is a gone upstream.
             */}
-            <ul>
-              {board.branches.map((b) => (
-                <li key={b.name}>
-                  {b.name}
-                  {b.bucket === 'dead-branch' && ' — upstream gone'}
-                </li>
-              ))}
-            </ul>
+            {[...groupByRepo(board.branches)].map(([repo, branches]) => (
+              <section key={repo}>
+                <h3>{repo}</h3>
+                <ul>
+                  {branches.map((b) => (
+                    <li key={`${b.repo}/${b.name}`}>
+                      {b.name}
+                      {b.bucket === 'dead-branch' && ' — upstream gone'}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </details>
         )}
       </div>

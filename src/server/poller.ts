@@ -3,8 +3,11 @@ import { classify } from '../rules/classify.js';
 import { classifyReviewing } from '../rules/reviewing.js';
 import { checkDot } from '../rules/checks.js';
 import { resolveEscalation } from '../claude/escalate.js';
-import { fetchOpenPrs, fetchReviewingPrs } from '../github/client.js';
+import {
+  fetchOpenPrs, fetchReviewingPrs, hitSearchCap, SEARCH_CAP, searchScope,
+} from '../github/client.js';
 import { readBranches } from '../git/branches.js';
+import { discoverLocalRepos, type ResolvedRepo } from '../git/discover-repos.js';
 import { notifyKey } from '../rules/notify.js';
 import { prKey } from '../pr-key.js';
 import { notify } from '../notify/osascript.js';
@@ -30,6 +33,8 @@ export interface BoardItem extends Classification {
 }
 
 export interface BranchItem {
+  /** `owner/name` of the clone the branch lives in. */
+  repo: string;
   name: string;
   bucket: Extract<Bucket, 'unsubmitted-branch' | 'dead-branch'>;
 }
@@ -140,6 +145,7 @@ export function buildBoard(
     items,
     reviewing,
     branches: branches.map((b) => ({
+      repo: b.repo,
       name: b.name,
       bucket: b.upstreamGone ? ('dead-branch' as const) : ('unsubmitted-branch' as const),
     })),
@@ -148,7 +154,11 @@ export function buildBoard(
     reviewCourtCount: 0,
     fetchedAt: now.toISOString(),
     stale: false,
-    error: null,
+    // A search at the cap was probably cut off; say so rather than drop PRs silently.
+    // The list alone can come up short of the cap when unreadable PRs were dropped.
+    error: prs.length >= SEARCH_CAP || hitSearchCap(prs)
+      ? `My PRs: only the ${SEARCH_CAP} most recently updated are shown`
+      : null,
     notifications: [],
     epoch: '',
   };
@@ -173,6 +183,8 @@ export function createPoller(cfg: Config, store: Store): Poller {
   let stopped = false;
   const epoch = randomUUID();
   const log: NotificationEvent[] = [];
+  // Each clone's identity and trunk, so a refresh only resolves folders it has not seen.
+  const resolvedClones = new Map<string, ResolvedRepo>();
   let nextEventId = 1;
   const record = (event: Omit<NotificationEvent, 'id' | 'at'>): void => {
     log.push({ ...event, id: nextEventId++, at: new Date().toISOString() });
@@ -198,7 +210,17 @@ export function createPoller(cfg: Config, store: Store): Poller {
       const prs = ownResult.value;
       // No branch-to-PR correlation is asserted: the GraphQL query does not
       // fetch headRefName, so there is nothing honest to match branches on.
-      const branches = readBranches(cfg.repoPath, new Set<string>());
+      const branches: BranchInput[] = [];
+      const clones = discoverLocalRepos(
+        cfg.localRepoRoots ?? [], cfg.localRepoPaths ?? [],
+        { orgs: cfg.orgs ?? [], repos: cfg.repos ?? [] },
+        resolvedClones,
+      );
+      for (const [key, { repoPath, defaultBranch }] of clones) {
+        branches.push(
+          ...readBranches(repoPath, new Set<string>(), defaultBranch).map((b) => ({ ...b, repo: key })),
+        );
+      }
       if (superseded()) return;
       if (reviewingResult.status === 'fulfilled') lastReviewing = reviewingResult.value;
       // A failed Others' PRs search keeps the last list rather than blanking it,
@@ -208,7 +230,9 @@ export function createPoller(cfg: Config, store: Store): Poller {
       const reviewingPartial = reviewingResult.status === 'fulfilled'
         ? reviewingResult.value.partial
         : undefined;
+      // Keep the note buildBoard set (a capped search) ahead of these.
       const problems = [
+        next.error,
         ownPartial && `Your PRs: ${ownPartial}`,
         reviewingResult.status === 'rejected'
           && `Others' PRs not refreshed — ${errorMessage(reviewingResult.reason)}`,
@@ -300,11 +324,12 @@ async function attachVerdicts(
 }
 
 /**
- * Names each PR list by what it searches, so switching `scope` seeds the list
- * again instead of announcing every PR the wider search turns up.
+ * Names each PR list by what it searches, so changing the searched orgs or
+ * repos seeds the list again instead of announcing every PR the wider search
+ * turns up.
  */
-function seedNames(cfg: Config): { own: string; reviewing: string } {
-  const scope = cfg.scope === 'org' ? `org:${cfg.owner}` : `repo:${cfg.owner}/${cfg.name}`;
+export function seedNames(cfg: Config): { own: string; reviewing: string } {
+  const scope = searchScope(cfg);
   return { own: `own@${scope}`, reviewing: `reviewing@${scope}` };
 }
 

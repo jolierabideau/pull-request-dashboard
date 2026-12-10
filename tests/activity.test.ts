@@ -5,7 +5,7 @@ import {
 import type { CommitInput, Config, PrInput } from '../src/types.js';
 
 const cfg: Config = {
-  repoPath: '/tmp', owner: 'paranext', name: 'paranext-core',
+  orgs: ['paranext'],
   me: 'jolierabideau', botLogins: ['devin-ai-integration'],
   pollIntervalMs: 180000, staleAfterHours: 48,
 };

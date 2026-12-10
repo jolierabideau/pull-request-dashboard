@@ -57,6 +57,16 @@ describe('demo board', () => {
   });
 
   // Demo mode must never read the real config, touch gh, or shell into a repo.
+  it('serves a board spanning more than one org', () => {
+    const owners = new Set(buildDemoBoard().items.map((i) => i.repo.split('/')[0]));
+    expect(owners.size).toBeGreaterThan(1);
+  });
+
+  it('groups demo branches under more than one repo', () => {
+    const repos = new Set(buildDemoBoard().branches.map((b) => b.repo));
+    expect(repos.size).toBeGreaterThan(1);
+  });
+
   it('tracks the same login the fixtures were captured against', () => {
     expect(DEMO_CONFIG.me).toBe('jolierabideau');
   });

@@ -1,8 +1,7 @@
 {
-  "repoPath": "<absolute path to your paranext-core clone>",
-  "owner": "paranext",
-  "name": "paranext-core",
-  "scope": "repo",
+  "orgs": ["paranext", "sillsdev"],
+  "repos": [],
+  "localRepoRoots": ["<absolute path to the folder holding your clones>"],
   "me": "<your-github-login>",
   "botLogins": [
     "devin-ai-integration",
