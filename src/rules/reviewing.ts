@@ -21,8 +21,11 @@ export function classifyReviewing(pr: PrInput, cfg: Config, now: Date): Classifi
   const me = cfg.me;
 
   const mine = lastActivityOf(pr, me, { commits: false, threads: true });
-  // The author answering another reviewer's thread is not a turn handed to the user.
+  // The author answering another reviewer's thread is not a turn handed to the user,
+  // and the user answering another reviewer's thread does not answer the author.
+  // Turns are compared only within the threads the two of them share.
   const theirs = lastActivityOf(pr, author, { commits: true, threads: true, threadsWith: me });
+  const mineToAuthor = lastActivityOf(pr, me, { commits: false, threads: true, threadsWith: author });
 
   // 1. A PR nobody has touched for a long while is out of the way.
   const quietDays = Math.floor((now.getTime() - Date.parse(pr.updatedAt)) / MS_PER_DAY);
@@ -60,29 +63,29 @@ export function classifyReviewing(pr: PrInput, cfg: Config, now: Date): Classifi
   const myVerdict = latestVerdictReview(pr, me);
   if (myVerdict?.state === 'APPROVED') {
     const authorComment = lastActivityOf(pr, author, { commits: false, threads: true, threadsWith: me });
-    if (authorComment === null || (mine !== null && authorComment.at <= mine.at)) {
+    if (authorComment === null || (mineToAuthor !== null && authorComment.at <= mineToAuthor.at)) {
       receipts.push(`you approved; nothing new from ${author} since`);
       return done('review-approved', receipts, myVerdict.submittedAt);
     }
   }
 
   // 5. Whoever acted last has handed the ball to the other.
-  if (theirs !== null && (mine === null || theirs.at > mine.at)) {
+  if (theirs !== null && (mineToAuthor === null || theirs.at > mineToAuthor.at)) {
     const verb = theirs.what === 'pushed' ? 'pushed' : 'replied';
     receipts.push(
-      mine === null
+      mineToAuthor === null
         ? `${author} ${verb}; you have not acted yet`
         : `${author} ${verb} after your last review`,
     );
     return done('review-needs-you', receipts, theirs.at);
   }
-  if (mine === null) {
+  if (mineToAuthor === null) {
     receipts.push(`no recent activity found from you or ${author}`);
     return done('review-waiting-on-author', receipts, null);
   }
-  const verb = mine.what === 'commented' ? 'commented' : 'reviewed';
+  const verb = mineToAuthor.what === 'commented' ? 'commented' : 'reviewed';
   receipts.push(`you ${verb} after ${author}'s last activity`);
-  return done('review-waiting-on-author', receipts, mine.at);
+  return done('review-waiting-on-author', receipts, mineToAuthor.at);
 }
 
 /** The newest submitted review, by anyone, that carries a Reviewable footer. */
