@@ -224,7 +224,8 @@ export function createPoller(cfg: Config, store: Store): Poller {
       // and the board says so.
       const next = buildBoard(prs, branches, store, cfg, new Date(), lastReviewing);
       if (reviewingResult.status === 'rejected') {
-        next.error = `Others' PRs not refreshed — ${errorMessage(reviewingResult.reason)}`;
+        const othersError = `Others' PRs not refreshed — ${errorMessage(reviewingResult.reason)}`;
+        next.error = next.error ? `${next.error} · ${othersError}` : othersError;
       }
 
       await attachVerdicts(next, prs, store);

@@ -700,6 +700,16 @@ describe('reviewing PRs', () => {
     expect(board?.reviewing).toHaveLength(1);
   });
 
+  it('keeps both the truncation note and the Others\' failure', async () => {
+    mockFetchOpenPrs.mockResolvedValue(Array.from({ length: 50 }, (_, i) => pr({ number: i + 1 })));
+    mockFetchReviewingPrs.mockRejectedValueOnce(new Error('boom'));
+    const poller = createPoller(cfg, store());
+    await poller.refresh();
+    const error = poller.snapshot()?.error ?? '';
+    expect(error).toMatch(/50 most recently updated/);
+    expect(error).toMatch(/Others' PRs not refreshed — boom/);
+  });
+
   it('puts a clean refresh after a reviewing failure back to no error', async () => {
     const poller = createPoller(cfg, store());
     mockFetchReviewingPrs.mockRejectedValueOnce(new Error('boom'));

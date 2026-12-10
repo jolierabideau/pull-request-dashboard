@@ -1,5 +1,5 @@
 import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 export type RepoScope = { orgs: string[]; repos: string[] };
@@ -75,7 +75,11 @@ export function discoverLocalRepos(
     }
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
-      const repo = repoFromPath(join(root, entry.name));
+      const dir = join(root, entry.name);
+      // A plain folder inside some other repo would resolve to that repo's origin.
+      // `.git` is a file in worktrees, so existsSync covers both.
+      if (!existsSync(join(dir, '.git'))) continue;
+      const repo = repoFromPath(dir);
       if (!repo || !inScope(repo.owner, repo.name, scope)) continue;
       found.set(`${repo.owner}/${repo.name}`, {
         repoPath: repo.repoPath,

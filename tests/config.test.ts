@@ -93,8 +93,17 @@ describe('loadConfig', () => {
       .toThrow(/"localRepoPaths": \[/);
   });
 
+  it('tells an org-scope legacy config to use orgs, not repos', () => {
+    const run = () =>
+      loadConfig(write({ ...valid, owner: 'paranext', name: 'paranext-core', scope: 'org' }));
+    expect(run).toThrow(/"orgs": \["paranext"\]/);
+    let message = '';
+    try { run(); } catch (e) { message = (e as Error).message; }
+    expect(message).not.toMatch(/"repos"/);
+  });
+
   it.each(['name', 'repoPath', 'scope'])('rejects legacy key %s', (key) => {
-    expect(() => loadConfig(write({ ...valid, [key]: 'x' }))).toThrow();
+    expect(() => loadConfig(write({ ...valid, [key]: 'x' }))).toThrow(/orgs/);
   });
 
   it('rejects a localRepoRoots entry that does not exist', () => {

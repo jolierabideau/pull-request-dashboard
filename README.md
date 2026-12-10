@@ -256,7 +256,8 @@ no such note.
 still has any of them fails at startup with a message spelling out the replacement, which
 for a single-repo setup is `repos`, `localRepoPaths` and `homeRepo` lines. Delete the old
 keys and add those. `homeRepo` keeps your existing Discord "posted" stamps attached to
-that repo.
+that repo. If the old config had `"scope": "org"`, the message gives `"orgs": ["<owner>"]`
+instead of `repos`, so the board keeps covering the whole org rather than shrinking to one repo.
 
 Environment overrides, all optional:
 

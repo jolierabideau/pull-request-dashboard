@@ -116,7 +116,6 @@ export interface Classification {
   verdict: ClaudeVerdict | null;
 }
 
-
 export interface Config {
   /** Orgs whose repos are all searched. */
   orgs?: string[];

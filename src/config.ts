@@ -62,9 +62,11 @@ export function loadConfig(path: string): Config {
   if (legacy.length > 0) {
     let message =
       `Config key${legacy.length > 1 ? 's' : ''} ${legacy.map((k) => `"${k}"`).join(', ')} no longer ` +
-      'exist; use "orgs", "repos" and "localRepoRoots" instead.';
+      `exist; use ${parsed.scope === 'org' ? '"orgs"' : '"orgs", "repos"'} and "localRepoRoots" instead.`;
     if (typeof parsed.owner === 'string' && typeof parsed.name === 'string') {
-      message += ` Replace owner/name with "repos": ["${parsed.owner}/${parsed.name}"]`;
+      message += parsed.scope === 'org'
+        ? ` Replace owner/name/scope with "orgs": ["${parsed.owner}"] to keep searching the whole org`
+        : ` Replace owner/name with "repos": ["${parsed.owner}/${parsed.name}"]`;
       message += ` and add "homeRepo": "${parsed.owner}/${parsed.name}" to keep your existing Discord "posted" stamps`;
       if (typeof parsed.repoPath === 'string') {
         message += `, and replace repoPath with "localRepoPaths": [${JSON.stringify(parsed.repoPath)}]`;

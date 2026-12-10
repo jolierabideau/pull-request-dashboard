@@ -2,10 +2,10 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-vi.mock('node:fs', () => ({ readdirSync: vi.fn() }));
+vi.mock('node:fs', () => ({ readdirSync: vi.fn(), existsSync: vi.fn() }));
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import {
   defaultBranchOf,
   discoverLocalRepos,
@@ -16,6 +16,9 @@ import {
 
 const exec = vi.mocked(execFileSync);
 const readdir = vi.mocked(readdirSync);
+const exists = vi.mocked(existsSync);
+// Directories that git would answer for but that have no .git of their own.
+let noDotGit: Set<string>;
 
 // Maps repo path -> origin URL. Paths absent from the map are not git repos.
 function mockGit(remotes: Record<string, string>, heads: Record<string, string> = {}) {
@@ -49,6 +52,9 @@ function mockDirs(dirsByRoot: Record<string, string[]>) {
 beforeEach(() => {
   exec.mockReset();
   readdir.mockReset();
+  exists.mockReset();
+  noDotGit = new Set();
+  exists.mockImplementation(((p: string) => !noDotGit.has(p)) as unknown as typeof existsSync);
 });
 
 describe('parseGitHubRemote', () => {
@@ -190,6 +196,17 @@ describe('discoverLocalRepos', () => {
   it('skips subdirectories that are not git repos and non-directories', () => {
     mockDirs({ [root]: ['plain', 'notes.txt', 'core'] });
     mockGit({ [join(root, 'core')]: 'https://github.com/paranext/c.git' });
+    const found = discoverLocalRepos([root], [], { orgs: ['paranext'], repos: [] });
+    expect([...found.keys()]).toEqual(['paranext/c']);
+  });
+
+  it('skips a root subdirectory with no .git even if git would answer for it', () => {
+    mockDirs({ [root]: ['sub', 'core'] });
+    mockGit({
+      [join(root, 'sub')]: 'https://github.com/paranext/parent.git',
+      [join(root, 'core')]: 'https://github.com/paranext/c.git',
+    });
+    noDotGit.add(join(root, 'sub', '.git'));
     const found = discoverLocalRepos([root], [], { orgs: ['paranext'], repos: [] });
     expect([...found.keys()]).toEqual(['paranext/c']);
   });
