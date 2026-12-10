@@ -87,6 +87,18 @@ describe('classify — mechanical blocks', () => {
     expect(bucketOf(pr({ mergeStateStatus: 'DIRTY' }))).toBe('blocked-mechanically');
   });
 
+  it('adds no receipt while mergeability is still being computed', () => {
+    const result = classify(pr({ mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' }), none, cfg, NOW);
+    expect(result.receipts.join(' ')).not.toMatch(/conflict/i);
+  });
+
+  it('still blocks on a failing check while mergeability is unknown', () => {
+    expect(bucketOf(pr({
+      mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN',
+      checks: [{ name: 'Test', status: 'COMPLETED', conclusion: 'FAILURE' }],
+    }))).toBe('blocked-mechanically');
+  });
+
   it('puts a failing check first', () => {
     expect(bucketOf(pr({
       checks: [{ name: 'Test', status: 'COMPLETED', conclusion: 'FAILURE' }],

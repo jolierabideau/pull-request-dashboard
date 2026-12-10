@@ -38,7 +38,6 @@ export function classify(
       receipts.push('branch has merge conflicts');
       return done('blocked-mechanically', receipts, null, null);
     }
-    if (conflict === 'unknown') receipts.push('conflict status unknown');
     if (hasFailingCheck(pr.checks)) {
       receipts.push('a required check is failing on the current head');
       return done('blocked-mechanically', receipts, null, null);
