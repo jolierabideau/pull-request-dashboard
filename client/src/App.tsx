@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type KeyboardEvent } from 'react';
 import { fetchBoard, type Board, type BoardItem } from './api';
 import {
-  BUCKET_LABEL, BUCKET_ORDER, EXPANDED, REVIEW_BUCKET_LABEL, REVIEW_BUCKET_ORDER,
+  BUCKET_LABEL, BUCKET_ORDER, EXPANDED, REVIEW_BUCKET_LABEL, REVIEW_BUCKET_ORDER, headlineText,
 } from './buckets';
 import { Card } from './Card';
 import { notificationPermission, showNewNotifications } from './notifications';
@@ -27,16 +27,6 @@ const storeTab = (tab: Tab): void => {
   } catch {
     // Storage can be blocked; the tab just isn't remembered.
   }
-};
-
-const summaryLine = (board: Board): string => {
-  const parts: string[] = [];
-  if (board.myCourtCount > 0) parts.push(`${board.myCourtCount} on your PRs`);
-  if (board.reviewCourtCount > 0) {
-    const noun = board.reviewCourtCount === 1 ? 'review' : 'reviews';
-    parts.push(`${board.reviewCourtCount} ${noun} waiting on you`);
-  }
-  return parts.length === 0 ? 'Nothing waiting on you' : parts.join(' · ');
 };
 
 function NotificationControl() {
@@ -168,8 +158,7 @@ export function App() {
 
   return (
     <main>
-      <h1>{board.yourCourtCount} in your court</h1>
-      <p className="summary">{summaryLine(board)}</p>
+      <h1>{headlineText(board)}</h1>
       <NotificationControl />
 
       {failed && (

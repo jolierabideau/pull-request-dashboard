@@ -73,9 +73,9 @@ orgs and repos it is tracking, and how many local clones it found
 
 ## The buckets
 
-Every open PR lands in exactly one bucket. The first three are **your court** — they
-are what the "N in your court" headline counts, they render expanded, and they are the
-ones that can raise a notification. The rest collapse to a one-line summary you can
+Every open PR lands in exactly one bucket. The first three are the ones that need you —
+the headline names them, they render expanded, and they are the ones that can raise a
+notification. The rest collapse to a one-line summary you can
 click open.
 
 | Bucket | What puts a PR here |
@@ -137,10 +137,10 @@ fetched, so a thread reply counts
 only while it is the thread's latest comment: a later reply by someone else hides it.
 Issue comments and reviews carry no addressee, so all of the author's count.
 
-The headline counts both tabs: **N in your court** is your own PRs that need you plus the
-reviews waiting on you. Under it, a one-line summary breaks that down ("2 on your PRs · 1
-review waiting on you", or "Nothing waiting on you"), and each tab label carries its own
-count, so you never have to open a tab to learn whether work is waiting there. The tab you
+The headline covers both tabs and names each bucket that needs you, leaving out the empty
+ones: "1 blocked · 2 need your response · 1 ready to merge · 1 review waiting on you", or
+"Nothing needs you right now". Each tab label also carries its own count, so you never have
+to open a tab to learn whether work is waiting there. The tab you
 last used is remembered in your browser; the default is My PRs.
 
 ## Using the board

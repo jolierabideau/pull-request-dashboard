@@ -6,8 +6,7 @@ const style = document.createElement('style');
 style.textContent = `
   body { font: 14px/1.5 system-ui, sans-serif; margin: 0; background: #faf9f7; color: #1c1b19; }
   main { max-width: 820px; margin: 0 auto; padding: 24px 16px; }
-  h1 { font-size: 20px; } h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: #6b6862; margin-top: 28px; }
-  .summary { margin: -6px 0 16px; color: #6b6862; }
+  h1 { font-size: 17px; font-weight: 600; } h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: #6b6862; margin-top: 28px; }
   .tabs { display: flex; gap: 4px; border-bottom: 1px solid #e6e3dd; margin-top: 16px; }
   .tab { margin: 0 0 -1px; padding: 6px 12px; border: 1px solid transparent; border-bottom: 0;
          border-radius: 6px 6px 0 0; background: transparent; color: #6b6862; }
@@ -33,7 +32,7 @@ style.textContent = `
   @media (prefers-color-scheme: dark) {
     body { background: #171614; color: #ece9e3; }
     h2 { color: #9b968d; }
-    .summary, .empty, .notify-toggle { color: #9b968d; }
+    .empty, .notify-toggle { color: #9b968d; }
     .notify-status { color: #8a867f; }
     .tabs { border-bottom-color: #35332e; }
     .tab { color: #9b968d; }
