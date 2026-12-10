@@ -79,7 +79,10 @@ function BucketSections({ order, labels, items, asOf, onChange }: {
             <h2>{labels[bucket]} ({inBucket.length})</h2>
             {EXPANDED.has(bucket) ? cards : (
               <details>
-                <summary>{inBucket.length} hidden</summary>
+                <summary>
+                  <span className="when-closed">Show {inBucket.length}</span>
+                  <span className="when-open">Hide</span>
+                </summary>
                 {cards}
               </details>
             )}
@@ -159,7 +162,6 @@ export function App() {
   return (
     <main>
       <h1>{headlineText(board)}</h1>
-      <NotificationControl />
 
       {failed && (
         <p className="banner">
@@ -249,6 +251,10 @@ export function App() {
           />
         )}
       </div>
+
+      <footer className="page-footer">
+        <NotificationControl />
+      </footer>
     </main>
   );
 }

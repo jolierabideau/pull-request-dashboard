@@ -75,7 +75,7 @@ orgs and repos it is tracking, and how many local clones it found
 
 Every open PR lands in exactly one bucket. The first three are the ones that need you —
 the headline names them, they render expanded, and they are the ones that can raise a
-notification. The rest collapse to a one-line summary you can
+notification. The rest collapse behind a **Show N** link you can
 click open.
 
 | Bucket | What puts a PR here |
@@ -168,7 +168,7 @@ searched orgs and repos), PRs already in those states are recorded without notif
 fresh install, an upgrade or a change to `orgs` or `repos` (say, from one repo to many) is quiet. After that, a new PR that turns up
 already in one of those states notifies, including across restarts. Clicking one opens the PR.
 
-On every OS, click **Enable notifications** under the headline to get them as browser
+On every OS, click **Enable notifications** at the bottom of the page to get them as browser
 notifications. The server decides when to notify; the open board shows each new one once
 (however many tabs are open), and a board you open fresh shows no backlog. After the
 server restarts, notifications it fires are shown as usual. They work
