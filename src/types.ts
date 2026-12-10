@@ -70,6 +70,8 @@ export interface PrInput {
 }
 
 export interface BranchInput {
+  /** `owner/name` of the clone the branch lives in. */
+  repo: string;
   name: string;
   upstreamGone: boolean;
   aheadOfMain: number;

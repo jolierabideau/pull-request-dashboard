@@ -9,19 +9,28 @@ const { mockFetchReviewingPrs } = vi.hoisted(() => ({
 }));
 const { mockNotify } = vi.hoisted(() => ({ mockNotify: vi.fn() }));
 
-vi.mock('../src/github/client.js', () => ({
+const { mockDiscover } = vi.hoisted(() => ({
+  mockDiscover: vi.fn((): Map<string, { repoPath: string; defaultBranch: string }> => new Map()),
+}));
+const { mockReadBranches } = vi.hoisted(() => ({ mockReadBranches: vi.fn((): unknown[] => []) }));
+
+vi.mock('../src/github/client.js', async (importActual) => ({
+  ...(await importActual<typeof import('../src/github/client.js')>()),
   fetchOpenPrs: mockFetchOpenPrs,
   fetchReviewingPrs: mockFetchReviewingPrs,
 }));
 vi.mock('../src/git/branches.js', () => ({
-  readBranches: vi.fn(() => []),
+  readBranches: mockReadBranches,
+}));
+vi.mock('../src/git/discover-repos.js', () => ({
+  discoverLocalRepos: mockDiscover,
 }));
 vi.mock('../src/notify/osascript.js', () => ({
   NOTIFY_BUCKETS: new Set(['needs-your-response', 'blocked-mechanically', 'ready-to-merge']),
   notify: mockNotify,
 }));
 
-const { buildBoard, createPoller } = await import('../src/server/poller.js');
+const { buildBoard, createPoller, seedNames } = await import('../src/server/poller.js');
 
 /** A promise the test controls the resolution timing of. */
 function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
@@ -37,11 +46,15 @@ beforeEach(() => {
   mockFetchReviewingPrs.mockReset();
   mockFetchReviewingPrs.mockResolvedValue([]);
   mockNotify.mockReset();
+  mockDiscover.mockReset();
+  mockDiscover.mockReturnValue(new Map());
+  mockReadBranches.mockReset();
+  mockReadBranches.mockReturnValue([]);
 });
 
 const HOME = 'paranext/paranext-core';
 const cfg: Config = {
-  repoPath: '/tmp', owner: 'paranext', name: 'paranext-core',
+  orgs: ['paranext'],
   me: 'jolierabideau', botLogins: ['devin-ai-integration'],
   pollIntervalMs: 180000, staleAfterHours: 48,
 };
@@ -85,7 +98,7 @@ describe('buildBoard', () => {
 
   it('carries branches through as their own items', () => {
     const board = buildBoard(
-      [], [{ name: 'adr-slugs', upstreamGone: true, aheadOfMain: 0, prNumber: null }],
+      [], [{ repo: HOME, name: 'adr-slugs', upstreamGone: true, aheadOfMain: 0, prNumber: null }],
       openStore(':memory:', HOME), cfg, NOW,
     );
     expect(board.branches[0]?.bucket).toBe('dead-branch');
@@ -113,6 +126,60 @@ describe('buildBoard', () => {
   it('stamps the board with when it was built', () => {
     const board = buildBoard([], [], openStore(':memory:', HOME), cfg, NOW);
     expect(board.fetchedAt).toBe(NOW.toISOString());
+  });
+});
+
+describe('truncation', () => {
+  it('says so when a search comes back at the 50-result cap', () => {
+    const prs = Array.from({ length: 50 }, (_, i) => pr({ number: i + 1 }));
+    expect(buildBoard(prs, [], openStore(':memory:', HOME), cfg, NOW).error)
+      .toMatch(/50 most recently updated/);
+  });
+
+  it('says nothing when a search is under the cap', () => {
+    expect(buildBoard([pr({ number: 1 })], [], openStore(':memory:', HOME), cfg, NOW).error)
+      .toBeNull();
+  });
+});
+
+describe('seedNames', () => {
+  it('names seeded lists after the org scope so a widened config reseeds', () => {
+    expect(seedNames({ ...cfg, orgs: ['paranext'] }).own)
+      .not.toBe(seedNames({ ...cfg, orgs: ['paranext', 'sillsdev'] }).own);
+  });
+
+  it('reseeds when switching from one repo to many', () => {
+    const { orgs: _drop, ...rest } = cfg;
+    expect(seedNames({ ...rest, repos: ['paranext/paranext-core'] }).own)
+      .not.toBe(seedNames({ ...cfg, orgs: ['paranext'] }).own);
+  });
+
+  it('keeps the own@/reviewing@ prefix format', () => {
+    expect(seedNames(cfg)).toEqual({ own: 'own@org:paranext', reviewing: 'reviewing@org:paranext' });
+  });
+});
+
+describe('branches from every clone', () => {
+  const twoClones = () => {
+    mockDiscover.mockReturnValue(new Map([
+      ['paranext/a', { repoPath: '/clones/a', defaultBranch: 'main' }],
+      ['paranext/b', { repoPath: '/clones/b', defaultBranch: 'master' }],
+    ]));
+    mockReadBranches.mockImplementation(() => [
+      { name: 'fix-typo', upstreamGone: false, aheadOfMain: 1, prNumber: null },
+    ]);
+  };
+
+  it('stamps each branch with the repo it came from, and keeps same-named ones apart', async () => {
+    twoClones();
+    const poller = createPoller(cfg, openStore(':memory:', HOME));
+    await poller.refresh();
+    const branches = poller.snapshot()?.branches ?? [];
+    expect(branches.map((b) => [b.repo, b.name])).toEqual([
+      ['paranext/a', 'fix-typo'], ['paranext/b', 'fix-typo'],
+    ]);
+    expect(mockReadBranches).toHaveBeenCalledWith('/clones/a', new Set(), 'main');
+    expect(mockReadBranches).toHaveBeenCalledWith('/clones/b', new Set(), 'master');
   });
 });
 
@@ -277,14 +344,14 @@ describe('notifications', () => {
     expect(mockNotify).toHaveBeenCalledTimes(1);
   });
 
-  it('seeds again when the scope changes, so switching to org is quiet', async () => {
+  it('seeds again when the searched scope changes, so widening it is quiet', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
 
     const s = store();
     await createPoller(cfg, s).refresh();
     mockFetchOpenPrs.mockResolvedValue([inMyCourt]);
-    await createPoller({ ...cfg, scope: 'org' }, s).refresh();
+    await createPoller({ ...cfg, orgs: ['paranext', 'sillsdev'] }, s).refresh();
 
     expect(mockNotify).not.toHaveBeenCalled();
   });

@@ -7,7 +7,7 @@ export function parseBranchLines(
   lines: string[],
   prBranchNames: Set<string>,
   defaultBranch: string,
-): BranchInput[] {
+): Omit<BranchInput, 'repo'>[] {
   return lines
     .map((line) => line.split('\t'))
     .filter((parts) => (parts[0] ?? '') !== '' && parts[0] !== defaultBranch)
@@ -25,7 +25,7 @@ export function readBranches(
   repoPath: string,
   prBranchNames: Set<string>,
   defaultBranch: string,
-): BranchInput[] {
+): Omit<BranchInput, 'repo'>[] {
   try {
     const out = execFileSync(
       'git',
