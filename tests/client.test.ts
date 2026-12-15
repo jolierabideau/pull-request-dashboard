@@ -141,7 +141,7 @@ describe('mapPullRequest — review threads', () => {
   it('maps who started the thread and who spoke last', () => {
     const pr = mapPullRequest(threadNode({ nodes: [{ author: { login: 'bob' } }] }));
     expect(pr.threads).toEqual([{
-      isResolved: false, startedBy: 'bob',
+      isResolved: false, startedBy: 'bob', startedAt: null, lastCommentBody: '',
       lastCommentAuthor: 'alice', lastCommentAt: '2026-09-08T00:00:00Z',
     }]);
   });
