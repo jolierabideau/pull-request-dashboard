@@ -1,5 +1,5 @@
 import type {
-  Classification, Config, PrInput, ReviewInput, ReviewLocalState,
+  Classification, CommentInput, Config, PrInput, ReviewInput, ReviewLocalState, ThreadInput,
 } from '../types.js';
 import { lastActivityOf } from './activity.js';
 import { parseFooter } from './footer.js';
@@ -53,7 +53,7 @@ export function classifyReviewing(
   // a real request brings it back. Like GitHub, a later comment review keeps
   // the approval; only requesting changes ends it.
   const myVerdict = latestVerdictReview(pr, me);
-  if (myVerdict?.state === 'APPROVED') return classifyApproved(pr, cfg, myVerdict, mineToAuthor, local);
+  if (myVerdict?.state === 'APPROVED') return classifyApproved(pr, cfg, myVerdict, local);
 
   // 4. A Reviewable footer is a snapshot: it decides only while nothing by the
   // user or the author postdates the review that carries it.
@@ -93,11 +93,15 @@ export function classifyReviewing(
 
 interface Ask { at: string; receipt: string }
 
+interface Post { who: string; at: string; body: string; threadBy: string | null | undefined }
+
 /**
  * An approved PR stays approved through anything the author says, marked
  * unread when they replied, and returns to the user only on a real request.
  * Only activity strictly after the baseline counts: the approval, the user's
  * latest word to the author, or the user's Seen stamp, whichever is newest.
+ * A word to the author is a comment in a thread the two of them share, or a
+ * comment or review that mentions the author; a remark to a co-reviewer is not.
  * Times are compared as instants, since the Seen stamp is stored with
  * milliseconds (`…:00.000Z`) and GitHub's times without (`…:00Z`).
  * Pushes never count; Reviewable approvals survive them.
@@ -106,24 +110,35 @@ function classifyApproved(
   pr: PrInput,
   cfg: Config,
   approval: ReviewInput,
-  mineToAuthor: { at: string } | null,
   local: ReviewLocalState,
 ): Classification {
   const { author } = pr;
+  const me = cfg.me;
+  const posts = allPosts(pr);
+  // A thread someone else started is between them and whoever replies in it.
+  // One whose opener is unknown counts as shared, as in `lastActivityOf`.
+  const shared = (p: Post) => p.threadBy === null || p.threadBy === me || p.threadBy === author;
+  const myWord = posts
+    .filter((p) => p.who === me
+      && (p.threadBy === undefined ? mentions(p.body, author) : shared(p)))
+    .map((p) => p.at);
   const baseline = Math.max(
-    ...[approval.submittedAt, mineToAuthor?.at, local.seenAt]
+    ...[approval.submittedAt, ...myWord, local.seenAt]
       .filter((at): at is string => typeof at === 'string')
       .map((at) => Date.parse(at)),
   );
+  const since = posts
+    .filter((p) => Date.parse(p.at) > baseline)
+    .sort((a, b) => a.at.localeCompare(b.at));
 
-  const requests = requestsSince(pr, cfg, baseline);
+  const requests = requestsSince(pr, cfg, baseline, since);
   if (requests.length > 0) {
     const newest = requests.reduce((a, r) => (r.at > a.at ? r : a));
     return done('review-needs-you', requests.map((r) => r.receipt), newest.at, newest.receipt, 'request');
   }
 
-  const reply = lastActivityOf(pr, author, { commits: false, threads: true, threadsWith: cfg.me });
-  if (reply !== null && Date.parse(reply.at) > baseline) {
+  const reply = since.filter((p) => p.who === author && (p.threadBy === undefined || shared(p))).at(-1);
+  if (reply !== undefined) {
     return done(
       'review-approved', [`${author} replied after your approval`], reply.at, `${author}'s reply`, 'unread',
     );
@@ -135,35 +150,53 @@ function classifyApproved(
   return done('review-approved', [receipt], approval.submittedAt, 'you approved', 'clear');
 }
 
-/** Everything after `baseline` that asks something of the user, in signal order. */
-function requestsSince(pr: PrInput, cfg: Config, baseline: number): Ask[] {
-  const { author } = pr;
-  const me = cfg.me;
-  const isBot = (login: string) => cfg.botLogins.includes(login);
-  const requests: Ask[] = [];
-
-  // 1. Someone asked for the user's review again. Requests with no actor, or
-  // from a bot or the user, are automatic.
-  const byActor = new Map<string, string>();
-  for (const req of pr.reviewRequests) {
-    if (req.reviewer !== me || req.actor === null || req.actor === me || isBot(req.actor)) continue;
-    if (Date.parse(req.at) <= baseline) continue;
-    byActor.set(req.actor, newer(byActor.get(req.actor), req.at));
-  }
-  for (const [actor, at] of byActor) requests.push({ at, receipt: `${actor} asked for your review again` });
-
-  // Everything written after the baseline. Resolved threads are closed, not asks.
-  const posts = [
+/**
+ * Every comment and submitted review, plus each unresolved thread's recent
+ * comments; `threadBy` is the thread's opener, undefined outside threads.
+ * Resolved threads are closed, not asks.
+ */
+function allPosts(pr: PrInput): Post[] {
+  return [
     ...pr.comments.map((c) => ({ who: c.author, at: c.createdAt, body: c.body, threadBy: undefined })),
     ...pr.reviews
       .filter((r) => r.state !== 'PENDING')
       .map((r) => ({ who: r.author, at: r.submittedAt, body: r.body, threadBy: undefined })),
     ...pr.threads
       .filter((t) => !t.isResolved)
-      .map((t) => ({ who: t.lastCommentAuthor, at: t.lastCommentAt, body: t.lastCommentBody, threadBy: t.startedBy })),
-  ]
-    .filter((p) => Date.parse(p.at) > baseline)
-    .sort((a, b) => a.at.localeCompare(b.at));
+      .flatMap((t) => threadComments(t)
+        .map((c) => ({ who: c.author, at: c.createdAt, body: c.body, threadBy: t.startedBy }))),
+  ];
+}
+
+function threadComments(t: ThreadInput): CommentInput[] {
+  return t.recentComments
+    ?? [{ author: t.lastCommentAuthor, createdAt: t.lastCommentAt, body: t.lastCommentBody }];
+}
+
+/**
+ * Everything after `baseline` that asks something of the user, in signal
+ * order. `posts` are those written after the baseline, oldest first.
+ */
+function requestsSince(pr: PrInput, cfg: Config, baseline: number, posts: Post[]): Ask[] {
+  const { author } = pr;
+  const me = cfg.me;
+  const isBot = (login: string) => cfg.botLogins.includes(login);
+  const requests: Ask[] = [];
+
+  // 1. Someone asked for the user's review again. Requests with no actor, or
+  // from a bot or the user, are automatic. A request withdrawn since is void.
+  const lastRemoved = pr.reviewRequests
+    .filter((req) => req.reviewer === me && req.removed === true)
+    .reduce<string | undefined>((a, req) => newer(a, req.at), undefined);
+  const byActor = new Map<string, string>();
+  for (const req of pr.reviewRequests) {
+    if (req.removed === true || req.reviewer !== me) continue;
+    if (req.actor === null || req.actor === me || isBot(req.actor)) continue;
+    if (Date.parse(req.at) <= baseline) continue;
+    if (lastRemoved !== undefined && lastRemoved >= req.at) continue;
+    byActor.set(req.actor, newer(byActor.get(req.actor), req.at));
+  }
+  for (const [actor, at] of byActor) requests.push({ at, receipt: `${actor} asked for your review again` });
 
   // 2. The author asked a question outside quotes and code, in a comment, a
   // review, or a thread the user started. A thread whose opener is unknown
@@ -192,13 +225,11 @@ function requestsSince(pr: PrInput, cfg: Config, baseline: number): Ask[] {
   }
   for (const [who, at] of byMentioner) requests.push({ at, receipt: `${who} mentioned you` });
 
-  // 5. A Reviewable footer after the baseline is waiting on the user.
-  const footers = pr.reviews
-    .filter((r) => r.state !== 'PENDING' && r.state !== 'DISMISSED' && Date.parse(r.submittedAt) > baseline)
-    .filter((r) => parseFooter(r.bodyText)?.waitingOn.includes(me) ?? false)
-    .map((r) => r.submittedAt);
-  if (footers.length > 0) {
-    requests.push({ at: footers.reduce((a, b) => newer(a, b)), receipt: 'Reviewable is waiting on you' });
+  // 5. The newest Reviewable footer, if after the baseline, is waiting on the
+  // user. A newer footer replaces an older one.
+  const footer = newestFooter(pr);
+  if (footer !== null && Date.parse(footer.review.submittedAt) > baseline && footer.waitingOn.includes(me)) {
+    requests.push({ at: footer.review.submittedAt, receipt: 'Reviewable is waiting on you' });
   }
 
   return requests;
@@ -209,17 +240,20 @@ function newer(a: string | undefined, b: string): string {
 }
 
 /** The newest submitted review, by anyone, that carries a Reviewable footer. */
-function newestFooterReview(
-  pr: PrInput,
-): { review: ReviewInput; waitingOn: string[] } | null {
+function newestFooter(pr: PrInput): { review: ReviewInput; waitingOn: string[] } | null {
   const newest = [...pr.reviews]
     .filter((r) => r.state !== 'PENDING' && r.state !== 'DISMISSED')
     .filter((r) => parseFooter(r.bodyText) !== null)
     .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
     .at(-1);
   if (newest === undefined) return null;
-  const waitingOn = parseFooter(newest.bodyText)?.waitingOn ?? [];
-  return waitingOn.length > 0 ? { review: newest, waitingOn } : null;
+  return { review: newest, waitingOn: parseFooter(newest.bodyText)?.waitingOn ?? [] };
+}
+
+/** Like `newestFooter`, but only a footer that waits on someone. */
+function newestFooterReview(pr: PrInput): { review: ReviewInput; waitingOn: string[] } | null {
+  const footer = newestFooter(pr);
+  return footer !== null && footer.waitingOn.length > 0 ? footer : null;
 }
 
 /** The user's newest approval or change request; comment reviews leave it standing. */

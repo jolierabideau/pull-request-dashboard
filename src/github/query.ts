@@ -14,13 +14,19 @@ const PR_FIELDS = `
   reviewThreads(last: 100) {
     nodes {
       isResolved
-      opener: comments(first: 1) { nodes { createdAt author { login } } }
-      comments(last: 1) { nodes { createdAt body author { login } } }
+      opener: comments(first: 1) { nodes { createdAt publishedAt author { login } } }
+      comments(last: 10) { nodes { createdAt publishedAt body author { login } } }
     }
   }
-  timelineItems(last: 30, itemTypes: [REVIEW_REQUESTED_EVENT]) {
+  timelineItems(last: 30, itemTypes: [REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT]) {
     nodes {
+      __typename
       ... on ReviewRequestedEvent {
+        createdAt
+        actor { login }
+        requestedReviewer { ... on User { login } }
+      }
+      ... on ReviewRequestRemovedEvent {
         createdAt
         actor { login }
         requestedReviewer { ... on User { login } }

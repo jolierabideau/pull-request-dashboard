@@ -113,16 +113,19 @@ Rules run in this order and the first match wins: gone quiet, draft, approved, R
 footer, who acted last. The card's receipts say which one it was.
 
 **After you approve.** Only activity strictly after your approval, your latest word to the
-author, or your last **Seen, still approved** click (whichever is newest) counts. These five
-bring the PR back to **Needs your review**, each with its own receipt:
+author, or your last **Seen, still approved** click (whichever is newest) counts. A word to the
+author is a comment in a thread you share with them, or a comment or review that mentions them; a
+remark to a co-reviewer does not count. These five bring the PR back to **Needs your review**, each
+with its own receipt:
 
-1. Someone other than you or a bot asked for your review again: `<actor> asked for your review again`.
-2. The author asked a question (a `?` outside quotes, code, links and HTML comments) in a comment, a review, or the last comment of a thread you started (or whose starter is unknown): `<author> asked a question after your approval`. Reviewable's quoted blocks (`<blockquote>`s quoting earlier comments) are ignored like `>` quotes, for this and for mentions.
+1. Someone other than you or a bot asked for your review again, and did not withdraw the request: `<actor> asked for your review again`.
+2. The author asked a question (a `?` outside quotes, code, links and HTML comments) in a comment, a review, or any of the last ten comments of a thread you started (or whose starter is unknown): `<author> asked a question after your approval`. Reviewable's quoted blocks (`<blockquote>`s quoting earlier comments) are ignored like `>` quotes, for this and for mentions.
 3. The author opened a new unresolved review thread: `<author> opened a review thread`.
 4. Someone other than the author, you or a bot mentioned you outside a quote: `<who> mentioned you`.
-5. A Reviewable footer submitted after the baseline names you in "waiting on": `Reviewable is waiting on you`.
+5. The newest Reviewable footer was submitted after the baseline and names you in "waiting on": `Reviewable is waiting on you`.
 
-Resolved threads are ignored for 2 to 4. If none fired but the author replied, the card
+Resolved threads are ignored for 2 to 4. Thread comments drafted in a pending review count from
+when the review was submitted. If none fired but the author replied, the card
 stays approved with `<author> replied after your approval`; otherwise it reads `you approved;
 nothing new from <author> since`. When a rule guesses wrong (a thank-you with a `?` in it, say),
 the **Seen, still approved** button on the card settles everything up to when the Others' PRs

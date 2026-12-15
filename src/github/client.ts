@@ -42,15 +42,24 @@ export function mapPullRequest(node: GqlNode): PrInput {
     })),
     threads: (node.reviewThreads?.nodes ?? [])
       .map((t: GqlNode) => {
-        const last = t.comments?.nodes?.[0];
+        // A comment drafted in a pending review is created when written but
+        // published when the review is submitted; only the latter is seen.
+        const recent = (t.comments?.nodes ?? []).map((c: GqlNode) => ({
+          author: c.author?.login ?? 'unknown',
+          createdAt: c.publishedAt ?? c.createdAt,
+          body: c.body ?? '',
+        }));
+        const last = recent.at(-1);
+        const opener = t.opener?.nodes?.[0];
         return last
           ? {
               isResolved: t.isResolved,
-              startedBy: t.opener?.nodes?.[0]?.author?.login ?? null,
-              startedAt: t.opener?.nodes?.[0]?.createdAt ?? null,
-              lastCommentAuthor: last.author?.login ?? 'unknown',
+              startedBy: opener?.author?.login ?? null,
+              startedAt: opener?.publishedAt ?? opener?.createdAt ?? null,
+              lastCommentAuthor: last.author,
               lastCommentAt: last.createdAt,
-              lastCommentBody: last.body ?? '',
+              lastCommentBody: last.body,
+              recentComments: recent,
             }
           : null;
       })
@@ -61,6 +70,7 @@ export function mapPullRequest(node: GqlNode): PrInput {
         at: e.createdAt,
         actor: e.actor?.login ?? null,
         reviewer: e.requestedReviewer.login,
+        ...(e.__typename === 'ReviewRequestRemovedEvent' ? { removed: true as const } : {}),
       })),
     checks: mapChecks(node),
   };

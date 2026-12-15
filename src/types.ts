@@ -38,11 +38,16 @@ export interface ThreadInput {
   isResolved: boolean;
   /** Login of whoever wrote the thread's first comment; null when not known. */
   startedBy: string | null;
-  /** When the thread's first comment was written; null when not known. */
+  /** When the thread's first comment was published; null when not known. */
   startedAt: string | null;
   lastCommentAuthor: string;
   lastCommentAt: string;
   lastCommentBody: string;
+  /**
+   * The thread's newest comments, oldest first, ending with the last comment.
+   * When absent, only the last comment is known.
+   */
+  recentComments?: CommentInput[];
 }
 
 export interface ReviewRequestInput {
@@ -50,6 +55,8 @@ export interface ReviewRequestInput {
   /** Who asked; null when GitHub reports no actor. */
   actor: string | null;
   reviewer: string;
+  /** Set when this event withdrew the request rather than made it. */
+  removed?: true;
 }
 
 export interface CheckContext {

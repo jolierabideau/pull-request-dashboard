@@ -325,6 +325,23 @@ describe('classifyReviewing — after an approval', () => {
       expect(result.bucket).toBe('review-approved');
       expect(result.afterApproval).toBe('clear');
     });
+
+    it('ignores a request that was withdrawn since', () => {
+      const result = classify(approved({
+        reviewRequests: [request({}), request({ at: '2026-09-07T00:01:00Z', removed: true })],
+      }));
+      expect(result.bucket).toBe('review-approved');
+      expect(result.afterApproval).toBe('clear');
+    });
+
+    it('needs you when a withdrawn request is made again', () => {
+      const result = classify(approved({
+        reviewRequests: [
+          request({}), request({ at: '2026-09-07T00:01:00Z', removed: true }), request({ at: '2026-09-08T00:00:00Z' }),
+        ],
+      }));
+      expectRequest(result, [`${ALICE} asked for your review again`], '2026-09-08T00:00:00Z');
+    });
   });
 
   describe('signal 2: a question from the author', () => {
@@ -358,6 +375,49 @@ describe('classifyReviewing — after an approval', () => {
         })],
       }));
       expectRequest(result, [QUESTION], '2026-09-07T00:00:00Z');
+    });
+
+    it('needs you when someone else replies after the author\'s question in a thread', () => {
+      const result = classify(approved({
+        threads: [thread({
+          lastCommentAuthor: 'bob', lastCommentAt: '2026-09-07T00:05:00Z', lastCommentBody: 'I think yes',
+          recentComments: [
+            { author: ALICE, createdAt: '2026-09-07T00:00:00Z', body: 'Should I also rename X?' },
+            { author: 'bob', createdAt: '2026-09-07T00:05:00Z', body: 'I think yes' },
+          ],
+        })],
+      }));
+      expectRequest(result, [QUESTION], '2026-09-07T00:00:00Z');
+    });
+
+    it('keeps the question when the user then comments only to a co-reviewer', () => {
+      const result = classify(approved({
+        comments: [
+          comment(ALICE, 'Do you want a test for this?'),
+          comment(cfg.me, '@bob agreed, ship it', '2026-09-07T00:30:00Z'),
+        ],
+      }));
+      expectRequest(result, [QUESTION], '2026-09-07T00:00:00Z');
+    });
+
+    it('clears the question once the user answers the author', () => {
+      const result = classify(approved({
+        comments: [
+          comment(ALICE, 'Do you want a test for this?'),
+          comment(cfg.me, '@alice no need', '2026-09-07T00:30:00Z'),
+        ],
+      }));
+      expect(result.bucket).toBe('review-approved');
+      expect(result.afterApproval).toBe('clear');
+    });
+
+    it('clears the question once the user replies in a thread with the author', () => {
+      const result = classify(approved({
+        comments: [comment(ALICE, 'Do you want a test for this?')],
+        threads: [thread({ lastCommentAuthor: cfg.me, lastCommentAt: '2026-09-07T00:30:00Z', lastCommentBody: 'No' })],
+      }));
+      expect(result.bucket).toBe('review-approved');
+      expect(result.afterApproval).toBe('clear');
     });
 
     it('marks unread, not a request, when the only question is quoted', () => {
@@ -434,6 +494,17 @@ describe('classifyReviewing — after an approval', () => {
         reviews: [review({ id: 'f', author: ALICE, bodyText: footer(cfg.me), submittedAt: '2026-09-07T00:00:00Z' })],
       }));
       expectRequest(result, ['Reviewable is waiting on you'], '2026-09-07T00:00:00Z');
+    });
+
+    it('stays approved once a newer footer no longer names the user', () => {
+      const result = classify(approved({
+        reviews: [
+          review({ id: 'f1', author: 'bob', bodyText: footer(`${cfg.me} and ${ALICE}`), submittedAt: '2026-09-07T00:00:00Z' }),
+          review({ id: 'f2', author: ALICE, bodyText: footer('bob'), submittedAt: '2026-09-07T01:00:00Z' }),
+        ],
+      }));
+      expect(result.bucket).toBe('review-approved');
+      expect(result.afterApproval).not.toBe('request');
     });
 
     it('stays approved when the footer names someone else', () => {
