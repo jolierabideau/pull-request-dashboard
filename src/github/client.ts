@@ -23,12 +23,14 @@ export function mapPullRequest(node: GqlNode): PrInput {
       author: r.author?.login ?? 'unknown',
       state: r.state,
       submittedAt: r.submittedAt,
+      body: r.body ?? '',
       bodyText: r.bodyText ?? '',
       lastEditedAt: r.lastEditedAt ?? null,
     })),
     comments: (node.comments?.nodes ?? []).map((c: GqlNode) => ({
       author: c.author?.login ?? 'unknown',
       createdAt: c.createdAt,
+      body: c.body ?? '',
     })),
     commits: (node.commits?.nodes ?? []).map(({ commit }: GqlNode) => ({
       oid: commit.oid,
@@ -45,12 +47,21 @@ export function mapPullRequest(node: GqlNode): PrInput {
           ? {
               isResolved: t.isResolved,
               startedBy: t.opener?.nodes?.[0]?.author?.login ?? null,
+              startedAt: t.opener?.nodes?.[0]?.createdAt ?? null,
               lastCommentAuthor: last.author?.login ?? 'unknown',
               lastCommentAt: last.createdAt,
+              lastCommentBody: last.body ?? '',
             }
           : null;
       })
       .filter((t: unknown): t is NonNullable<typeof t> => t !== null),
+    reviewRequests: (node.timelineItems?.nodes ?? [])
+      .filter((e: GqlNode) => e.requestedReviewer?.login)
+      .map((e: GqlNode) => ({
+        at: e.createdAt,
+        actor: e.actor?.login ?? null,
+        reviewer: e.requestedReviewer.login,
+      })),
     checks: mapChecks(node),
   };
 }

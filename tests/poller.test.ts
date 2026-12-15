@@ -69,7 +69,7 @@ const pr = (over: Partial<PrInput>): PrInput => ({
     authorLogin: 'jolierabideau', authorEmail: null,
     messageHeadline: 'PT-1: work', parentCount: 1,
   }],
-  threads: [], checks: [], ...over,
+  threads: [], reviewRequests: [], checks: [], ...over,
 });
 
 describe('buildBoard', () => {
@@ -268,6 +268,7 @@ describe('notifications', () => {
     reviews: [{
       id: 'k1', author: 'katherinejensen00', state: 'COMMENTED',
       submittedAt: '2026-09-09T00:00:00Z', lastEditedAt: null,
+      body: '',
       bodyText: 'Reviewable status: all files reviewed, 1 unresolved discussion (waiting on jolierabideau).',
     }],
   });
@@ -278,10 +279,12 @@ describe('notifications', () => {
     reviews: [{
       id: 'k1', author: 'katherinejensen00', state: 'COMMENTED',
       submittedAt: '2026-09-09T00:00:00Z', lastEditedAt: null,
+      body: '',
       bodyText: 'Reviewable status: all files reviewed, 1 unresolved discussion (waiting on jolierabideau).',
     }, {
       id: 'm1', author: 'jolierabideau', state: 'COMMENTED',
       submittedAt: '2026-09-10T00:00:00Z', lastEditedAt: null,
+      body: '',
       bodyText: 'Reviewable status: all files reviewed, 1 unresolved discussion (waiting on katherinejensen00).',
     }],
   });
@@ -452,7 +455,7 @@ describe("Claude's verdict", () => {
   /** A COMMENTED review with no footer — the common escalation trigger. */
   const commented = {
     id: 'r1', author: 'katherinejensen00', state: 'COMMENTED' as const,
-    submittedAt: '2026-09-09T00:00:00Z', bodyText: 'Some thoughts.', lastEditedAt: null,
+    submittedAt: '2026-09-09T00:00:00Z', body: '', bodyText: 'Some thoughts.', lastEditedAt: null,
   };
 
   const verdict = (court: 'me' | 'reviewer') => ({
@@ -571,7 +574,7 @@ describe('reviewing PRs', () => {
   });
   const myReview = {
     id: 'm1', author: 'jolierabideau', state: 'COMMENTED' as const,
-    submittedAt: '2026-09-05T00:00:00Z', bodyText: '', lastEditedAt: null,
+    submittedAt: '2026-09-05T00:00:00Z', body: '', bodyText: '', lastEditedAt: null,
   };
   const needsYou = theirPr({ number: 10 });
   const waiting = theirPr({ number: 11, reviews: [myReview] });

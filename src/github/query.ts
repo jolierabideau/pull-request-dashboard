@@ -8,14 +8,23 @@ const PR_FIELDS = `
   mergeable
   mergeStateStatus
   reviews(last: 100) {
-    nodes { id state submittedAt bodyText lastEditedAt author { login } }
+    nodes { id state submittedAt body bodyText lastEditedAt author { login } }
   }
-  comments(last: 100) { nodes { createdAt author { login } } }
+  comments(last: 100) { nodes { createdAt body author { login } } }
   reviewThreads(last: 100) {
     nodes {
       isResolved
-      opener: comments(first: 1) { nodes { author { login } } }
-      comments(last: 1) { nodes { createdAt author { login } } }
+      opener: comments(first: 1) { nodes { createdAt author { login } } }
+      comments(last: 1) { nodes { createdAt body author { login } } }
+    }
+  }
+  timelineItems(last: 30, itemTypes: [REVIEW_REQUESTED_EVENT]) {
+    nodes {
+      ... on ReviewRequestedEvent {
+        createdAt
+        actor { login }
+        requestedReviewer { ... on User { login } }
+      }
     }
   }
   commits(last: 50) {

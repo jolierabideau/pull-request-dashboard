@@ -17,11 +17,13 @@ export interface ReviewInput {
   author: string;
   state: ReviewState;
   submittedAt: string;
+  /** Markdown source; `bodyText` is the plain text the footer parser reads. */
+  body: string;
   bodyText: string;
   lastEditedAt: string | null;
 }
 
-export interface CommentInput { author: string; createdAt: string }
+export interface CommentInput { author: string; createdAt: string; body: string }
 
 export interface CommitInput {
   oid: string;
@@ -36,8 +38,18 @@ export interface ThreadInput {
   isResolved: boolean;
   /** Login of whoever wrote the thread's first comment; null when not known. */
   startedBy: string | null;
+  /** When the thread's first comment was written; null when not known. */
+  startedAt: string | null;
   lastCommentAuthor: string;
   lastCommentAt: string;
+  lastCommentBody: string;
+}
+
+export interface ReviewRequestInput {
+  at: string;
+  /** Who asked; null when GitHub reports no actor. */
+  actor: string | null;
+  reviewer: string;
 }
 
 export interface CheckContext {
@@ -66,6 +78,7 @@ export interface PrInput {
   comments: CommentInput[];
   commits: CommitInput[];
   threads: ThreadInput[];
+  reviewRequests: ReviewRequestInput[];
   checks: CheckContext[];
 }
 

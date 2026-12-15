@@ -19,7 +19,7 @@ const commit = (over: Partial<CommitInput>): CommitInput => ({
 const pr = (over: Partial<PrInput>): PrInput => ({
   repo: 'paranext/paranext-core', number: 1, title: 't', url: 'u', author: 'jolierabideau', updatedAt: '2026-09-10T00:00:00Z', isDraft: false, headOid: 'abc', baseRef: 'main',
   mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
-  reviews: [], comments: [], commits: [commit({})], threads: [], checks: [],
+  reviews: [], comments: [], commits: [commit({})], threads: [], reviewRequests: [], checks: [],
   ...over,
 });
 
@@ -96,7 +96,7 @@ describe('isSubstantiveCommit', () => {
 describe('lastReviewerActivity', () => {
   const review = (over: Record<string, unknown>) => ({
     id: 'r1', author: 'katherinejensen00', state: 'COMMENTED' as const,
-    submittedAt: '2026-09-08T12:00:00Z', bodyText: '', lastEditedAt: null, ...over,
+    submittedAt: '2026-09-08T12:00:00Z', body: '', bodyText: '', lastEditedAt: null, ...over,
   });
 
   it('ignores bot reviews', () => {
@@ -120,7 +120,7 @@ describe('lastReviewerActivity', () => {
   it('takes the newest across reviews and comments', () => {
     expect(lastReviewerActivity(pr({
       reviews: [review({ submittedAt: '2026-09-08T12:00:00Z' })],
-      comments: [{ author: 'tjcouch-sil', createdAt: '2026-09-09T09:00:00Z' }],
+      comments: [{ author: 'tjcouch-sil', createdAt: '2026-09-09T09:00:00Z', body: '' }],
     }), cfg)).toEqual({ at: '2026-09-09T09:00:00Z', who: 'tjcouch-sil' });
   });
 
@@ -129,7 +129,9 @@ describe('lastReviewerActivity', () => {
     expect(lastReviewerActivity(pr({
       threads: [{
         isResolved: false, startedBy: 'lyonsil', lastCommentAuthor: 'lyonsil',
+        startedAt: null,
         lastCommentAt: '2026-09-11T10:00:00Z',
+        lastCommentBody: '',
       }],
     }), cfg)).toEqual({ at: '2026-09-11T10:00:00Z', who: 'lyonsil' });
   });
@@ -138,7 +140,9 @@ describe('lastReviewerActivity', () => {
     expect(lastReviewerActivity(pr({
       threads: [{
         isResolved: true, startedBy: 'lyonsil', lastCommentAuthor: 'lyonsil',
+        startedAt: null,
         lastCommentAt: '2026-09-11T10:00:00Z',
+        lastCommentBody: '',
       }],
     }), cfg)).toBeNull();
   });
@@ -150,7 +154,7 @@ describe('lastMyActivity', () => {
       commits: [commit({ committedDate: '2026-09-01T00:00:00Z' })],
       reviews: [{
         id: 'r9', author: 'jolierabideau', state: 'COMMENTED',
-        submittedAt: '2026-09-05T00:00:00Z', bodyText: '', lastEditedAt: null,
+        submittedAt: '2026-09-05T00:00:00Z', body: '', bodyText: '', lastEditedAt: null,
       }],
     }), cfg)?.at).toBe('2026-09-05T00:00:00Z');
   });

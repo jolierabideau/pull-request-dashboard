@@ -1,0 +1,157 @@
+{
+  "repo": "paranext/paranext-core",
+  "number": 3105,
+  "title": "Fix TableRow select-on-focus and Table accessible name",
+  "url": "https://github.com/paranext/paranext-core/pull/3105",
+  "author": "imnasnainaec",
+  "updatedAt": "2026-12-10T19:09:19Z",
+  "isDraft": false,
+  "headOid": "067473909ce0b1d6879ce49117bb8d0fed91f8fd",
+  "baseRef": "main",
+  "mergeable": "UNKNOWN",
+  "mergeStateStatus": "UNKNOWN",
+  "reviews": [
+    {
+      "id": "PRR_kwDOIyvJf88AAAABdof_Vw",
+      "author": "jolierabideau",
+      "state": "APPROVED",
+      "submittedAt": "2026-12-10T16:08:01Z",
+      "body": "Looks good. Both fixes do what the description says, the `// CUSTOM:` comments are in place, and each new test fails without its fix. A nit and two questions, none blocking:\n\n**1. Nit: `table.tsx`, `aria-label=\"Table\"`.** The fallback still overrides a `<TableCaption>`. In accessible-name computation `aria-label` beats the `<caption>` element, so any table that names itself with a caption is announced as \"Table\" (e.g. the stories in `table.stories.tsx` and `tooltip.stories.tsx`). The new comment says \"callers should pass their own\", but a caption *is* the caller's own name here. \"Table\" is also hard-coded English. Consider dropping the fallback, or applying it only when no caption is given. Fine as a follow-up if you'd rather keep this PR narrow.\n\n**2. Question: dist.** The description says `dist` was rebuilt so consumers get both fixes, but the only dist files that changed are `resizable.js`/`.cjs` (3 lines each). I assume Table lives in the shared chunk Rollup happened to name `resizable` (`chunkFileNames: '[name].js'`). Can you confirm both fixes are in that chunk?\n\n**3. Question: follow-up.** Is there an issue in interlinearizer-extension to remove its row-level workaround once this ships?\n",
+      "bodyText": "Looks good. Both fixes do what the description says, the // CUSTOM: comments are in place, and each new test fails without its fix. A nit and two questions, none blocking:\n1. Nit: table.tsx, aria-label=\"Table\". The fallback still overrides a <TableCaption>. In accessible-name computation aria-label beats the <caption> element, so any table that names itself with a caption is announced as \"Table\" (e.g. the stories in table.stories.tsx and tooltip.stories.tsx). The new comment says \"callers should pass their own\", but a caption is the caller's own name here. \"Table\" is also hard-coded English. Consider dropping the fallback, or applying it only when no caption is given. Fine as a follow-up if you'd rather keep this PR narrow.\n2. Question: dist. The description says dist was rebuilt so consumers get both fixes, but the only dist files that changed are resizable.js/.cjs (3 lines each). I assume Table lives in the shared chunk Rollup happened to name resizable (chunkFileNames: '[name].js'). Can you confirm both fixes are in that chunk?\n3. Question: follow-up. Is there an issue in interlinearizer-extension to remove its row-level workaround once this ships?",
+      "lastEditedAt": null
+    }
+  ],
+  "comments": [
+    {
+      "author": "imnasnainaec",
+      "createdAt": "2026-12-10T17:02:10Z",
+      "body": "> Looks good. Both fixes do what the description says, the `// CUSTOM:` comments are in place, and each new test fails without its fix. A nit and two questions, none blocking:\r\n> \r\n> **1. Nit: `table.tsx`, `aria-label=\"Table\"`.** The fallback still overrides a `<TableCaption>`. In accessible-name computation `aria-label` beats the `<caption>` element, so any table that names itself with a caption is announced as \"Table\" (e.g. the stories in `table.stories.tsx` and `tooltip.stories.tsx`). The new comment says \"callers should pass their own\", but a caption _is_ the caller's own name here. \"Table\" is also hard-coded English. Consider dropping the fallback, or applying it only when no caption is given. Fine as a follow-up if you'd rather keep this PR narrow.\r\n> \r\n> **2. Question: dist.** The description says `dist` was rebuilt so consumers get both fixes, but the only dist files that changed are `resizable.js`/`.cjs` (3 lines each). I assume Table lives in the shared chunk Rollup happened to name `resizable` (`chunkFileNames: '[name].js'`). Can you confirm both fixes are in that chunk?\r\n> \r\n> **3. Question: follow-up.** Is there an issue in interlinearizer-extension to remove its row-level workaround once this ships?\r\n\r\n@jolierabideau Thanks for the review!\r\n\r\n1. Done: fallback dropped.\r\n2. Confirmed.\r\n3. Creating a PR for this now."
+    }
+  ],
+  "commits": [
+    {
+      "oid": "f805009e419f3651243ef75ede97d893a315e326",
+      "committedDate": "2026-12-09T18:12:23Z",
+      "authorLogin": "imnasnainaec",
+      "authorEmail": "imnasnainaec@gmail.com",
+      "messageHeadline": "Fix TableRow select-on-focus and Table accessible name",
+      "parentCount": 1
+    },
+    {
+      "oid": "6f98a2a9eea47117f26ed41031e38d7e0fc04577",
+      "committedDate": "2026-12-09T18:50:16Z",
+      "authorLogin": "imnasnainaec",
+      "authorEmail": "imnasnainaec@gmail.com",
+      "messageHeadline": "Rebuild platform-bible-react dist for the Table fixes",
+      "parentCount": 1
+    },
+    {
+      "oid": "067473909ce0b1d6879ce49117bb8d0fed91f8fd",
+      "committedDate": "2026-12-10T16:43:46Z",
+      "authorLogin": "imnasnainaec",
+      "authorEmail": "imnasnainaec@gmail.com",
+      "messageHeadline": "Drop Table's \"Table\" fallback aria-label",
+      "parentCount": 1
+    }
+  ],
+  "threads": [],
+  "reviewRequests": [
+    {
+      "at": "2026-12-09T19:20:09Z",
+      "actor": "imnasnainaec",
+      "reviewer": "jolierabideau"
+    },
+    {
+      "at": "2026-12-09T19:20:09Z",
+      "actor": "imnasnainaec",
+      "reviewer": "rolfheij-sil"
+    },
+    {
+      "at": "2026-12-09T19:20:09Z",
+      "actor": "imnasnainaec",
+      "reviewer": "tjcouch-sil"
+    },
+    {
+      "at": "2026-12-09T19:20:09Z",
+      "actor": "imnasnainaec",
+      "reviewer": "lyonsil"
+    },
+    {
+      "at": "2026-12-09T19:20:09Z",
+      "actor": "imnasnainaec",
+      "reviewer": "irahopkinson"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Publish to Chromatic",
+      "status": "COMPLETED",
+      "conclusion": "SKIPPED"
+    },
+    {
+      "name": "check",
+      "status": "COMPLETED",
+      "conclusion": "SKIPPED"
+    },
+    {
+      "name": "check",
+      "status": "COMPLETED",
+      "conclusion": "SKIPPED"
+    },
+    {
+      "name": "Analyze (csharp)",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS"
+    },
+    {
+      "name": "check",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS"
+    },
+    {
+      "name": "Build on windows-latest",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS"
+    },
+    {
+      "name": "Analyze (javascript)",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS"
+    },
+    {
+      "name": "Build on macos-15",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS"
+    },
+    {
+      "name": "Build on ubuntu-22.04",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS"
+    },
+    {
+      "name": "E2E core, pick the spec lists",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS"
+    },
+    {
+      "name": "E2E core / ubuntu-22.04",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS"
+    },
+    {
+      "name": "code-review/reviewable",
+      "status": "IN_PROGRESS",
+      "conclusion": null
+    },
+    {
+      "name": "CodeQL",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS"
+    },
+    {
+      "name": "Library dist current",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS"
+    }
+  ]
+}

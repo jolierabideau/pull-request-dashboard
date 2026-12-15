@@ -21,17 +21,17 @@ const pr = (over: Partial<PrInput>): PrInput => ({
   repo: 'paranext/paranext-core', number: 1, title: 't', url: 'u',
   author: ALICE, updatedAt: '2026-09-10T00:00:00Z', isDraft: false, headOid: 'abc', baseRef: 'main',
   mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
-  reviews: [], comments: [], commits: [commit({})], threads: [], checks: [], ...over,
+  reviews: [], comments: [], commits: [commit({})], threads: [], reviewRequests: [], checks: [], ...over,
 });
 
 const review = (over: Partial<ReviewInput>): ReviewInput => ({
   id: 'r1', author: cfg.me, state: 'COMMENTED',
-  submittedAt: '2026-09-05T00:00:00Z', bodyText: '', lastEditedAt: null, ...over,
+  submittedAt: '2026-09-05T00:00:00Z', body: '', bodyText: '', lastEditedAt: null, ...over,
 });
 
 const thread = (over: Partial<ThreadInput>): ThreadInput => ({
   isResolved: false, startedBy: cfg.me, lastCommentAuthor: cfg.me,
-  lastCommentAt: '2026-09-05T00:00:00Z', ...over,
+  lastCommentAt: '2026-09-05T00:00:00Z', startedAt: null, lastCommentBody: '', ...over,
 });
 
 const footer = (waitingOn: string) =>
@@ -92,7 +92,7 @@ describe('classifyReviewing — Reviewable footer', () => {
   it('falls through when the user acted after the footer review', () => {
     const result = classify(pr({
       reviews: [review({ author: ALICE, bodyText: footer(cfg.me), submittedAt: '2026-09-06T00:00:00Z' })],
-      comments: [{ author: cfg.me, createdAt: '2026-09-07T00:00:00Z' }],
+      comments: [{ author: cfg.me, createdAt: '2026-09-07T00:00:00Z', body: '' }],
     }));
     expect(result.bucket).toBe('review-waiting-on-author');
   });
@@ -204,7 +204,7 @@ describe('classifyReviewing — approved', () => {
   it('flips to needs-you when the author comments afterwards', () => {
     const result = classify(pr({
       reviews: [approval],
-      comments: [{ author: ALICE, createdAt: '2026-09-08T00:00:00Z' }],
+      comments: [{ author: ALICE, createdAt: '2026-09-08T00:00:00Z', body: '' }],
     }));
     expect(result.bucket).toBe('review-needs-you');
   });
@@ -244,7 +244,7 @@ describe('classifyReviewing — approved', () => {
   it('stays approved when the user answered the author after approving', () => {
     const result = classify(pr({
       reviews: [approval, review({ id: 'r2', submittedAt: '2026-09-07T00:00:00Z' })],
-      comments: [{ author: ALICE, createdAt: '2026-09-06T00:00:00Z' }],
+      comments: [{ author: ALICE, createdAt: '2026-09-06T00:00:00Z', body: '' }],
     }));
     expect(result.bucket).toBe('review-approved');
   });
@@ -252,7 +252,7 @@ describe('classifyReviewing — approved', () => {
   it('flips to needs-you when the author replies to a later comment review', () => {
     const result = classify(pr({
       reviews: [approval, review({ id: 'r2', submittedAt: '2026-09-06T00:00:00Z' })],
-      comments: [{ author: ALICE, createdAt: '2026-09-07T00:00:00Z' }],
+      comments: [{ author: ALICE, createdAt: '2026-09-07T00:00:00Z', body: '' }],
     }));
     expect(result.bucket).toBe('review-needs-you');
   });
@@ -291,7 +291,7 @@ describe('classifyReviewing — last activity', () => {
   it('needs you when the author replied in an issue comment', () => {
     const result = classify(pr({
       reviews: [review({})],
-      comments: [{ author: ALICE, createdAt: '2026-09-06T00:00:00Z' }],
+      comments: [{ author: ALICE, createdAt: '2026-09-06T00:00:00Z', body: '' }],
     }));
     expect(result.bucket).toBe('review-needs-you');
     expect(result.receipts).toContain(`${ALICE} replied after your last review`);
@@ -309,7 +309,7 @@ describe('classifyReviewing — last activity', () => {
 
   it('says commented when the user only left an issue comment', () => {
     const result = classify(pr({
-      comments: [{ author: cfg.me, createdAt: '2026-09-05T00:00:00Z' }],
+      comments: [{ author: cfg.me, createdAt: '2026-09-05T00:00:00Z', body: '' }],
     }));
     expect(result.bucket).toBe('review-waiting-on-author');
     expect(result.receipts).toContain(`you commented after ${ALICE}'s last activity`);
@@ -348,7 +348,7 @@ describe('classifyReviewing — last activity', () => {
       reviews: [review({ submittedAt: '2026-09-05T00:00:00Z' }), review({
         id: 'bot', author: 'devin-ai-integration', submittedAt: '2026-09-08T00:00:00Z',
       })],
-      comments: [{ author: 'devin-ai-integration', createdAt: '2026-09-09T00:00:00Z' }],
+      comments: [{ author: 'devin-ai-integration', createdAt: '2026-09-09T00:00:00Z', body: '' }],
     }));
     expect(result.bucket).toBe('review-waiting-on-author');
   });
@@ -402,7 +402,7 @@ describe('classifyReviewing — last activity', () => {
       reviews: [review({ submittedAt: '2026-09-05T00:00:00Z' }), review({
         id: 'bob', author: 'bob', submittedAt: '2026-09-08T00:00:00Z',
       })],
-      comments: [{ author: 'carol', createdAt: '2026-09-09T00:00:00Z' }],
+      comments: [{ author: 'carol', createdAt: '2026-09-09T00:00:00Z', body: '' }],
       threads: [thread({ startedBy: 'bob', lastCommentAuthor: 'bob', lastCommentAt: '2026-09-10T00:00:00Z' })],
     }));
     expect(result.bucket).toBe('review-waiting-on-author');
