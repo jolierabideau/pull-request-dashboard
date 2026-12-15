@@ -59,3 +59,10 @@ describe('POST /api/pr/:owner/:name/:number/seen', () => {
     expect(res.json()).toEqual({ error: 'bad repo' });
   });
 });
+
+describe('GET /api/board', () => {
+  it('serves a shell with no reviewing time before the first poll', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/board' });
+    expect(res.json()).toMatchObject({ fetchedAt: null, reviewingAsOf: null, stale: true });
+  });
+});

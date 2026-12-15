@@ -127,6 +127,14 @@ describe('buildBoard', () => {
     const board = buildBoard([], [], openStore(':memory:', HOME), cfg, NOW);
     expect(board.fetchedAt).toBe(NOW.toISOString());
   });
+
+  it('dates the reviewing list to the build time unless told otherwise', () => {
+    const s = openStore(':memory:', HOME);
+    expect(buildBoard([], [], s, cfg, NOW).reviewingAsOf).toBe(NOW.toISOString());
+    expect(buildBoard([], [], s, cfg, NOW, [], '2026-09-11T11:59:00.000Z').reviewingAsOf)
+      .toBe('2026-09-11T11:59:00.000Z');
+    expect(buildBoard([], [], s, cfg, NOW, [], null).reviewingAsOf).toBeNull();
+  });
 });
 
 describe('truncation', () => {
@@ -784,6 +792,60 @@ describe('reviewing PRs', () => {
     await poller.refresh();
     await poller.refresh();
     expect(poller.snapshot()?.error).toBeNull();
+  });
+
+  describe('reviewingAsOf', () => {
+    // The searches take a minute: anything posted during them may be missing.
+    const slowSearches = (end: string) => {
+      mockFetchOpenPrs.mockImplementation(async () => {
+        vi.setSystemTime(new Date(end));
+        return [];
+      });
+    };
+
+    it('is when the reviewing fetch started, no later than fetchedAt', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+        slowSearches('2026-09-11T12:01:00Z');
+        const poller = createPoller(cfg, store());
+        await poller.refresh();
+
+        const board = poller.snapshot();
+        expect(board?.reviewingAsOf).toBe('2026-09-11T12:00:00.000Z');
+        expect(board?.fetchedAt).toBe('2026-09-11T12:01:00.000Z');
+        expect(Date.parse(board!.reviewingAsOf!)).toBeLessThanOrEqual(Date.parse(board!.fetchedAt!));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the earlier start time when a later reviewing search fails', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+        mockFetchReviewingPrs.mockResolvedValueOnce([needsYou]);
+        const poller = createPoller(cfg, store());
+        await poller.refresh();
+
+        vi.setSystemTime(new Date('2026-09-11T13:00:00Z'));
+        mockFetchReviewingPrs.mockRejectedValueOnce(new Error('boom'));
+        await poller.refresh();
+
+        const board = poller.snapshot();
+        expect(board?.fetchedAt).toBe('2026-09-11T13:00:00.000Z');
+        expect(board?.reviewingAsOf).toBe('2026-09-11T12:00:00.000Z');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('is null while no reviewing search has succeeded', async () => {
+      mockFetchReviewingPrs.mockRejectedValueOnce(new Error('boom'));
+      const poller = createPoller(cfg, store());
+      await poller.refresh();
+      expect(poller.snapshot()?.reviewingAsOf).toBeNull();
+    });
   });
 });
 

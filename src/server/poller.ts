@@ -65,6 +65,12 @@ export interface Board {
   reviewCourtCount: number;
   /** Null only on the board shell served before the first poll lands. */
   fetchedAt: string | null;
+  /**
+   * When the search behind `reviewing` started, so it is never later than the
+   * data shown; a failed search keeps the last good one's. Seen stamps use it.
+   * Null while no Others' PRs search has succeeded.
+   */
+  reviewingAsOf: string | null;
   stale: boolean;
   error: string | null;
   /** The last notifications fired, newest last. */
@@ -110,6 +116,7 @@ export function buildBoard(
   cfg: Config,
   now: Date,
   reviewingPrs: PrInput[] = [],
+  reviewingAsOf: string | null = now.toISOString(),
 ): Board {
   const boardFields = (pr: PrInput, role: BoardItem['role']) => ({
     repo: pr.repo,
@@ -155,6 +162,7 @@ export function buildBoard(
     myCourtCount: 0,
     reviewCourtCount: 0,
     fetchedAt: now.toISOString(),
+    reviewingAsOf,
     stale: false,
     // A search at the cap was probably cut off; say so rather than drop PRs silently.
     // The list alone can come up short of the cap when unreadable PRs were dropped.
@@ -180,6 +188,8 @@ export function createPoller(cfg: Config, store: Store): Poller {
   let board: Board | null = null;
   // The last Others' PRs fetched, reclassified each poll while their search fails.
   let lastReviewing: PrInput[] = [];
+  // When the search that produced `lastReviewing` started.
+  let lastReviewingAsOf: string | null = null;
   let timer: NodeJS.Timeout | null = null;
   let generation = 0;
   let stopped = false;
@@ -204,6 +214,9 @@ export function createPoller(cfg: Config, store: Store): Poller {
     };
 
     try {
+      // Taken before the searches, so a Seen stamp never claims to postdate
+      // activity the search could not have returned.
+      const fetchStarted = new Date().toISOString();
       const [ownResult, reviewingResult] = await Promise.allSettled([
         fetchOpenPrs(cfg), fetchReviewingPrs(cfg),
       ]);
@@ -224,10 +237,13 @@ export function createPoller(cfg: Config, store: Store): Poller {
         );
       }
       if (superseded()) return;
-      if (reviewingResult.status === 'fulfilled') lastReviewing = reviewingResult.value;
+      if (reviewingResult.status === 'fulfilled') {
+        lastReviewing = reviewingResult.value;
+        lastReviewingAsOf = fetchStarted;
+      }
       // A failed Others' PRs search keeps the last list rather than blanking it,
       // and the board says so.
-      const next = buildBoard(prs, branches, store, cfg, new Date(), lastReviewing);
+      const next = buildBoard(prs, branches, store, cfg, new Date(), lastReviewing, lastReviewingAsOf);
       const ownPartial = prs.partial;
       const reviewingPartial = reviewingResult.status === 'fulfilled'
         ? reviewingResult.value.partial
@@ -270,6 +286,7 @@ export function createPoller(cfg: Config, store: Store): Poller {
             reviewCourtCount: 0,
             // Never had a good poll: no data, so no time it is from.
             fetchedAt: null,
+            reviewingAsOf: null,
             stale: true,
             error: message,
             notifications: [...log],

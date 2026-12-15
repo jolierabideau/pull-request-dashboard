@@ -56,6 +56,7 @@ describe('demo board', () => {
     const unread = reviewing.find((i) => i.number === 9001);
     const asked = reviewing.find((i) => i.number === 9002);
     expect(unread).toMatchObject({ bucket: 'review-approved', afterApproval: 'unread' });
+    expect(unread?.receipts).toEqual(['alice replied after your approval']);
     expect(asked).toMatchObject({ bucket: 'review-needs-you', afterApproval: 'request' });
     expect(asked?.receipts).toEqual(['alice asked a question after your approval']);
   });

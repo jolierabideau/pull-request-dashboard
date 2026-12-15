@@ -106,7 +106,7 @@ to the repo name and has no Mark as posted to Discord button.
 | --- | --- |
 | **Needs your review** | The newest Reviewable footer names you in "waiting on", or the author pushed or replied after your last review or comment, or, after your approval, one of the five real requests below. Renders expanded and counts toward the headline. |
 | **Waiting on author** | A draft (unless it has gone quiet, which wins), the newest footer names someone else, you reviewed or commented after the author's last activity (or at the same moment), or no activity from you or the author could be found (the card says so). |
-| **You approved** | Your newest approval or change request is an approval, and nothing after it counts as a real request (below). As on GitHub, a later comment review keeps the approval; requesting changes ends it. Neither a push nor an author's reply pulls it back. A reply (an issue comment, a review, or a thread reply) marks the card **New reply**, and the collapsed heading says so: `You approved (4 · 1 new reply)`. Unread cards never count in the headline or notify. |
+| **You approved** | Your newest approval or change request is an approval, and nothing after it counts as a real request (below). As on GitHub, a later comment review keeps the approval; requesting changes ends it. Neither a push nor an acknowledging reply pulls it back. A comment, a review, or a reply in a thread you or the author started (or whose starter is unknown) marks the card **New reply**, and the collapsed heading says so: `You approved (4 · 1 new reply)`. Unread cards never count in the headline or notify. |
 | **Gone quiet** | GitHub shows no activity on the PR for more than `quietAfterDays` days (default 30). Collapsed, not counted in the headline, never notifies. |
 
 Rules run in this order and the first match wins: gone quiet, draft, approved, Reviewable
@@ -117,7 +117,7 @@ author, or your last **Seen, still approved** click (whichever is newest) counts
 bring the PR back to **Needs your review**, each with its own receipt:
 
 1. Someone other than you or a bot asked for your review again: `<actor> asked for your review again`.
-2. The author asked a question (a `?` outside quotes, code, links and HTML comments) in a comment, a review or a thread: `<author> asked a question after your approval`.
+2. The author asked a question (a `?` outside quotes, code, links and HTML comments) in a comment, a review, or the last comment of a thread you started (or whose starter is unknown): `<author> asked a question after your approval`. Reviewable's quoted blocks (`<blockquote>`s quoting earlier comments) are ignored like `>` quotes, for this and for mentions.
 3. The author opened a new unresolved review thread: `<author> opened a review thread`.
 4. Someone other than the author, you or a bot mentioned you outside a quote: `<who> mentioned you`.
 5. A Reviewable footer submitted after the baseline names you in "waiting on": `Reviewable is waiting on you`.
@@ -125,8 +125,8 @@ bring the PR back to **Needs your review**, each with its own receipt:
 Resolved threads are ignored for 2 to 4. If none fired but the author replied, the card
 stays approved with `<author> replied after your approval`; otherwise it reads `you approved;
 nothing new from <author> since`. When a rule guesses wrong (a thank-you with a `?` in it, say),
-the **Seen, still approved** button on the card settles everything up to the board you were
-looking at; the receipt then reads `you marked it seen; still approved` until something new arrives.
+the **Seen, still approved** button on the card settles everything up to when the Others' PRs
+search behind the board you were looking at started; the receipt then reads `you marked it seen; still approved` until something new arrives.
 
 Both searches (your own PRs, and the PRs you reviewed or commented on) are sorted by most
 recently updated and read the first 50, so on a very busy repo the least recently updated

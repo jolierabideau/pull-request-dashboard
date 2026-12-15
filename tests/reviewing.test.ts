@@ -88,6 +88,7 @@ describe('classifyReviewing — Reviewable footer', () => {
       ],
     }));
     expect(result.bucket).toBe('review-approved');
+    expect(result.afterApproval).toBe('unread');
   });
 
   it('falls through when the author pushed after the footer review', () => {
@@ -120,7 +121,7 @@ describe('classifyReviewing — Reviewable footer', () => {
   });
 });
 
-describe('classifyReviewing — review requests are ignored', () => {
+describe('classifyReviewing — review requests are ignored before an approval', () => {
   it('leaves a requested PR where the author acting last puts it', () => {
     const result = classify({
       ...pr({
@@ -349,6 +350,16 @@ describe('classifyReviewing — after an approval', () => {
       expectRequest(result, [QUESTION], '2026-09-07T00:00:00Z');
     });
 
+    it('needs you when the author asks in a thread whose opener is unknown', () => {
+      const result = classify(approved({
+        threads: [thread({
+          startedBy: null, lastCommentAuthor: ALICE, lastCommentAt: '2026-09-07T00:00:00Z',
+          lastCommentBody: 'Should I split this?',
+        })],
+      }));
+      expectRequest(result, [QUESTION], '2026-09-07T00:00:00Z');
+    });
+
     it('marks unread, not a request, when the only question is quoted', () => {
       const result = classify(approved({ comments: [comment(ALICE, '> did you mean this?\n\nDone.')] }));
       expect(result.bucket).toBe('review-approved');
@@ -430,6 +441,7 @@ describe('classifyReviewing — after an approval', () => {
         reviews: [review({ id: 'f', author: ALICE, bodyText: footer('bob'), submittedAt: '2026-09-07T00:00:00Z' })],
       }));
       expect(result.bucket).toBe('review-approved');
+      expect(result.afterApproval).toBe('unread');
     });
   });
 
@@ -464,9 +476,15 @@ describe('classifyReviewing — after an approval', () => {
       expect(result.receipts).toEqual(['you marked it seen; still approved']);
     });
 
-    it('clears activity at exactly the seen time', () => {
-      const result = seen(approved({ comments: [comment(ALICE, 'Should I split this?', SEEN_AT)] }));
+    it('clears activity at exactly the seen time, compared as instants', () => {
+      // The route stores milliseconds; GitHub sends whole seconds without them.
+      const result = seen(
+        approved({ comments: [comment(ALICE, 'Should I split this?', SEEN_AT)] }),
+        '2026-09-08T00:00:00.000Z',
+      );
+      expect(result.bucket).toBe('review-approved');
       expect(result.afterApproval).toBe('clear');
+      expect(result.receipts).toEqual(['you marked it seen; still approved']);
     });
 
     it('marks unread again on a reply after the seen time', () => {

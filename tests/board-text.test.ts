@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ageTooltip, bucketHeading, CHECK_LABEL, headlineText } from '../client/src/buckets.js';
+import {
+  ageTooltip, bucketHeading, CHECK_LABEL, headlineText, seenAsOf,
+} from '../client/src/buckets.js';
 
 const b = (...buckets: string[]) => buckets.map((bucket) => ({ bucket }));
 const FRESH = { stale: false, fetchedAt: '2026-09-11T12:00:00Z' };
@@ -106,5 +108,17 @@ describe('bucketHeading', () => {
 
   it('copes with items that have no afterApproval', () => {
     expect(bucketHeading('Needs your review', [{}, { afterApproval: null }])).toBe('Needs your review (2)');
+  });
+});
+
+describe('seenAsOf', () => {
+  it('stamps Seen with when the Others\' PRs search started, not when the board was built', () => {
+    expect(seenAsOf({ reviewingAsOf: '2026-09-11T11:00:00.000Z', fetchedAt: '2026-09-11T12:00:00.000Z' }))
+      .toBe('2026-09-11T11:00:00.000Z');
+  });
+
+  it('falls back to fetchedAt only when there is no reviewing time', () => {
+    expect(seenAsOf({ reviewingAsOf: null, fetchedAt: '2026-09-11T12:00:00.000Z' }))
+      .toBe('2026-09-11T12:00:00.000Z');
   });
 });

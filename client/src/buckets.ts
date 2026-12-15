@@ -72,6 +72,15 @@ export function bucketHeading(
   return `${label} (${items.length}${replies})`;
 }
 
+/**
+ * The time a Seen click stamps: when the Others' PRs search behind the shown
+ * cards started, so the stamp never postdates activity the cards could not
+ * show. Falls back to `fetchedAt` only when the board has no such time.
+ */
+export function seenAsOf(board: { reviewingAsOf: string | null; fetchedAt: string | null }): string | null {
+  return board.reviewingAsOf ?? board.fetchedAt;
+}
+
 /** Labels for the check dot, which judges every check on the head commit. */
 export const CHECK_LABEL: Record<'fail' | 'pending' | 'pass', string> = {
   fail: 'Checks failing', pending: 'Checks running', pass: 'Checks passing',

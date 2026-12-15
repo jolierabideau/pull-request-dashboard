@@ -1,24 +1,50 @@
-// Text a human actually wrote: quotes, code, URLs, link targets and HTML comments
-// are stripped so a `?` or `@login` inside them is not mistaken for a new question or mention.
+// Text a human actually wrote: quotes (`>` lines and HTML <blockquote>s, which
+// Reviewable uses to quote earlier comments), code, URLs, link targets and HTML
+// comments are stripped so a `?` or `@login` inside them is not mistaken for a
+// new question or mention.
 
-const FENCE = /^\s*(```|~~~)/;
+/** A fence opener: three or more backticks or tildes, then the info string. */
+const FENCE_OPEN = /^\s*(`{3,}|~{3,})(.*)$/;
 const QUOTE = /^\s*>/;
+/** An innermost blockquote: no other blockquote opens inside it. */
+const INNER_BLOCKQUOTE = /<blockquote\b[^>]*>(?:(?!<blockquote\b)[\s\S])*?<\/blockquote\s*>/gi;
+
+/** Removes HTML blockquotes, innermost first, so nested ones go whole. */
+function stripBlockquotes(text: string): string {
+  let previous: string;
+  let current = text;
+  do {
+    previous = current;
+    current = current.replace(INNER_BLOCKQUOTE, '');
+  } while (current !== previous);
+  return current;
+}
 
 export function scannableText(markdown: string): string {
-  let inFence = false;
+  const withoutHtmlQuotes = stripBlockquotes(markdown.replace(/<!--[\s\S]*?-->/g, ''));
+  // The open fence's character and length; it closes only on a line starting
+  // with at least as many of the same character.
+  let fence: { char: string; length: number } | null = null;
   const kept: string[] = [];
-  for (const line of markdown.split(/\r?\n/)) {
-    if (FENCE.test(line)) {
-      inFence = !inFence;
+  for (const line of withoutHtmlQuotes.split(/\r?\n/)) {
+    const opener = FENCE_OPEN.exec(line);
+    if (fence !== null) {
+      if (opener !== null && opener[1]![0] === fence.char && opener[1]!.length >= fence.length) {
+        fence = null;
+      }
       continue;
     }
-    if (inFence || QUOTE.test(line)) continue;
+    // Backticks closing on the same line make inline code, not a fence.
+    if (opener !== null && !(opener[1]![0] === '`' && opener[2]!.includes('`'))) {
+      fence = { char: opener[1]![0]!, length: opener[1]!.length };
+      continue;
+    }
+    if (QUOTE.test(line)) continue;
     kept.push(line);
   }
   return kept
     .join('\n')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/`[^`]*`/g, '')
+    .replace(/(`+)[\s\S]*?\1/g, '')
     .replace(/\]\([^)]*\)/g, ']')
     .replace(/https?:\/\/\S+/g, '');
 }

@@ -13,7 +13,7 @@ export function registerRoutes(
       return reply.send({
         items: [], reviewing: [], branches: [],
         yourCourtCount: 0, myCourtCount: 0, reviewCourtCount: 0,
-        fetchedAt: null, stale: true, error: 'no data yet — retrying',
+        fetchedAt: null, reviewingAsOf: null, stale: true, error: 'no data yet — retrying',
         notifications: [], epoch: '',
       });
     }
@@ -56,7 +56,7 @@ export function registerRoutes(
       if (Number.isNaN(at) || at > Date.now()) {
         return reply.code(400).send({ error: 'bad asOf' });
       }
-      // Normalised, because the classifier compares timestamps as ISO strings.
+      // Normalised to one ISO form; the classifier compares the instants.
       store.setReviewSeenAt(prKey(`${owner}/${name}`, number), new Date(at).toISOString());
       await poller.refresh();
       return reply.send({ ok: true });

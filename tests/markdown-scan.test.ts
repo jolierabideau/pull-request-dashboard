@@ -21,6 +21,27 @@ describe('hasQuestion', () => {
     expect(hasQuestion('```\nunclosed why?\nstill code?')).toBe(false);
   });
 
+  it('reads on after a one-line fence, which is inline code', () => {
+    expect(hasQuestion('```npm test``` passes now.\nShould I also bump the version?')).toBe(true);
+    expect(hasQuestion('```npm test``` passes now.')).toBe(false);
+  });
+
+  it('closes a fence only with the same character, at least as long', () => {
+    expect(hasQuestion('~~~\n```\nwhy?\n~~~\nok')).toBe(false);
+    expect(hasQuestion('```\na\n~~~\nwhy?\n```\nok')).toBe(false);
+    expect(hasQuestion('````\n```\nwhy?\n````\nok')).toBe(false);
+    expect(hasQuestion('```\ncode\n```\nWhat now?')).toBe(true);
+  });
+
+  it('ignores HTML blockquotes, as Reviewable uses to quote earlier comments', () => {
+    const quoting = (after: string) => '<details><summary><i>Previously, jolierabideau wrote…</i></summary>'
+      + '<blockquote>\n\nCan you confirm?\n</blockquote></details>\n\n' + after;
+    expect(hasQuestion(quoting('Done.'))).toBe(false);
+    expect(hasQuestion(quoting('Done. Should I also bump it?'))).toBe(true);
+    expect(hasQuestion('<BLOCKQUOTE>outer <blockquote>inner?</blockquote> still outer?</BLOCKQUOTE>ok'))
+      .toBe(false);
+  });
+
   it('ignores inline code, URLs, link targets and HTML comments', () => {
     expect(hasQuestion('use `a?.b` here')).toBe(false);
     expect(hasQuestion('see https://x.test/p?q=1')).toBe(false);
@@ -45,6 +66,14 @@ describe('mentions', () => {
   it('ignores quotes and inline code', () => {
     expect(mentions('> @jolierabideau said', 'jolierabideau')).toBe(false);
     expect(mentions('`@jolierabideau`', 'jolierabideau')).toBe(false);
+  });
+
+  it('ignores HTML blockquotes', () => {
+    expect(mentions('<blockquote>@jolierabideau can you look?</blockquote>Done.', 'jolierabideau')).toBe(false);
+  });
+
+  it('reads on after a one-line fence', () => {
+    expect(mentions('```x``` done\n@jolierabideau can you look?', 'jolierabideau')).toBe(true);
   });
 
   it('ignores emails and longer logins', () => {

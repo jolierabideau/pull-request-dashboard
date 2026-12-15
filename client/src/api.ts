@@ -35,6 +35,8 @@ export interface Board {
   myCourtCount: number;
   reviewCourtCount: number;
   fetchedAt: string | null;
+  /** When the Others' PRs search behind `reviewing` started; what Seen stamps. */
+  reviewingAsOf: string | null;
   stale: boolean;
   error: string | null;
   notifications: NotificationEvent[];

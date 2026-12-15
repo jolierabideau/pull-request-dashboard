@@ -17,10 +17,12 @@ const ago = (iso: string | null, now: number): string => {
   return `${n}${unit[0]}`;
 };
 
-export function Card({ item, now, onChange }: {
+export function Card({ item, now, seenAt, onChange }: {
   item: BoardItem;
   /** The board's `fetchedAt`, as epoch ms — the reference point for ages. */
   now: number;
+  /** What a Seen click stamps; see `seenAsOf`. */
+  seenAt: string | null;
   onChange: () => void;
 }) {
   const ageText = ageTooltip(item.ageEvent, item.displayTime, now);
@@ -30,7 +32,7 @@ export function Card({ item, now, onChange }: {
   };
 
   const seen = async () => {
-    await markSeen(item.repo, item.number, new Date(now).toISOString());
+    await markSeen(item.repo, item.number, seenAt ?? new Date(now).toISOString());
     onChange();
   };
 
