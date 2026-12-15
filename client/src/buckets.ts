@@ -62,6 +62,16 @@ export function headlineText(board: {
   return parts.length === 0 ? 'Nothing needs you right now' : parts.join(' · ');
 }
 
+/** A bucket's `<h2>` text: its count, plus how many approvals have a new reply. */
+export function bucketHeading(
+  label: string,
+  items: { afterApproval?: string | null }[],
+): string {
+  const unread = items.filter((i) => i.afterApproval === 'unread').length;
+  const replies = unread === 0 ? '' : ` · ${unread} new ${unread === 1 ? 'reply' : 'replies'}`;
+  return `${label} (${items.length}${replies})`;
+}
+
 /** Labels for the check dot, which judges every check on the head commit. */
 export const CHECK_LABEL: Record<'fail' | 'pending' | 'pass', string> = {
   fail: 'Checks failing', pending: 'Checks running', pass: 'Checks passing',

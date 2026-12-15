@@ -15,6 +15,8 @@ export interface BoardItem {
   ageEvent: string | null;
   checkDot: 'fail' | 'pending' | 'pass' | 'none';
   verdict: { asks: string[] } | null;
+  /** On approved reviews: whether the author has said anything since. */
+  afterApproval: 'unread' | 'request' | 'clear' | null;
 }
 
 export interface NotificationEvent {
@@ -52,5 +54,13 @@ export const markPostedToDiscord = async (
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ posted }),
+  });
+};
+
+export const markSeen = async (repo: string, number: number, asOf: string): Promise<void> => {
+  await fetch(`/api/pr/${repo}/${number}/seen`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ asOf }),
   });
 };

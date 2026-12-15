@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type KeyboardEvent } from 'react';
 import { fetchBoard, type Board, type BoardItem } from './api';
 import {
-  BUCKET_LABEL, BUCKET_ORDER, EXPANDED, REVIEW_BUCKET_LABEL, REVIEW_BUCKET_ORDER, headlineText,
+  BUCKET_LABEL, BUCKET_ORDER, EXPANDED, REVIEW_BUCKET_LABEL, REVIEW_BUCKET_ORDER, bucketHeading, headlineText,
 } from './buckets';
 import { Card } from './Card';
 import { notificationPermission, showNewNotifications } from './notifications';
@@ -76,7 +76,7 @@ function BucketSections({ order, labels, items, asOf, onChange }: {
         );
         return (
           <section key={bucket}>
-            <h2>{labels[bucket]} ({inBucket.length})</h2>
+            <h2>{bucketHeading(labels[bucket] ?? bucket, inBucket)}</h2>
             {EXPANDED.has(bucket) ? cards : (
               <details>
                 <summary>

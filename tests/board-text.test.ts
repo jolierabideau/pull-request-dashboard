@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageTooltip, CHECK_LABEL, headlineText } from '../client/src/buckets.js';
+import { ageTooltip, bucketHeading, CHECK_LABEL, headlineText } from '../client/src/buckets.js';
 
 const b = (...buckets: string[]) => buckets.map((bucket) => ({ bucket }));
 const FRESH = { stale: false, fetchedAt: '2026-09-11T12:00:00Z' };
@@ -80,5 +80,31 @@ describe('CHECK_LABEL', () => {
     expect(CHECK_LABEL).toEqual({
       fail: 'Checks failing', pending: 'Checks running', pass: 'Checks passing',
     });
+  });
+});
+
+describe('bucketHeading', () => {
+  const a = (...states: string[]) => states.map((afterApproval) => ({ afterApproval }));
+
+  it('shows just the count when nothing is unread', () => {
+    expect(bucketHeading('You approved', a('clear', 'clear'))).toBe('You approved (2)');
+  });
+
+  it('adds one new reply', () => {
+    expect(bucketHeading('You approved', a('unread', 'clear', 'clear', 'request')))
+      .toBe('You approved (4 · 1 new reply)');
+  });
+
+  it('pluralises new replies', () => {
+    expect(bucketHeading('You approved', a('unread', 'unread', 'clear')))
+      .toBe('You approved (3 · 2 new replies)');
+  });
+
+  it('does not count requests as new replies', () => {
+    expect(bucketHeading('You approved', a('request', 'request'))).toBe('You approved (2)');
+  });
+
+  it('copes with items that have no afterApproval', () => {
+    expect(bucketHeading('Needs your review', [{}, { afterApproval: null }])).toBe('Needs your review (2)');
   });
 });
