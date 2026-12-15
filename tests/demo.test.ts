@@ -44,12 +44,36 @@ describe('demo board', () => {
     expect(board.error).toBeNull();
   });
 
-  it('has no reviewing items, since every fixture is the demo user own PR', () => {
+  it('has two approved-then-replied reviewing cards, and the rest are the demo user own PRs', () => {
     const board = buildDemoBoard();
-    expect(board.reviewing).toEqual([]);
-    expect(board.reviewCourtCount).toBe(0);
-    expect(board.yourCourtCount).toBe(board.myCourtCount);
     expect(board.items.every((i) => i.role === 'author')).toBe(true);
+    expect(board.reviewing.map((i) => i.number).sort()).toEqual([9001, 9002]);
+    expect(board.reviewCourtCount).toBe(1);
+  });
+
+  it('shows one unread approval and one approval brought back by a question', () => {
+    const { reviewing } = buildDemoBoard();
+    const unread = reviewing.find((i) => i.number === 9001);
+    const asked = reviewing.find((i) => i.number === 9002);
+    expect(unread).toMatchObject({ bucket: 'review-approved', afterApproval: 'unread' });
+    expect(asked).toMatchObject({ bucket: 'review-needs-you', afterApproval: 'request' });
+    expect(asked?.receipts).toEqual(['alice asked a question after your approval']);
+  });
+
+  // What the "Seen, still approved" button does in demo mode: the demo route
+  // stores the pinned clock, which is at or after every reply on both cards.
+  it('settles both reviewing cards once they are marked seen', () => {
+    const store = openStore(':memory:', 'paranext/paranext-core');
+    try {
+      for (const n of [9001, 9002]) {
+        store.setReviewSeenAt(prKey('paranext/paranext-core', n), DEMO_NOW.toISOString());
+      }
+      const { reviewing } = buildDemoBoard(store);
+      expect(reviewing.map((i) => i.bucket)).toEqual(['review-approved', 'review-approved']);
+      expect(reviewing.map((i) => i.afterApproval)).toEqual(['clear', 'clear']);
+    } finally {
+      store.close();
+    }
   });
 
   it('shows local branches so that section is not empty', () => {

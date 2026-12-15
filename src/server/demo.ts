@@ -66,6 +66,47 @@ const loadFixture = (n: number): PrInput => {
   } as PrInput;
 };
 
+const DEMO_REVIEW_REPO = 'paranext/paranext-core';
+
+/** The baseline a hand-built reviewing PR is built from: only the timestamps differ. */
+const reviewingPr = (number: number, title: string, reply: string): PrInput => ({
+  repo: DEMO_REVIEW_REPO,
+  number,
+  title,
+  url: `https://github.com/${DEMO_REVIEW_REPO}/pull/${number}`,
+  author: 'alice',
+  updatedAt: '2026-09-11T10:30:00Z',
+  isDraft: false,
+  headOid: `demo${number}`,
+  baseRef: 'main',
+  mergeable: 'MERGEABLE',
+  mergeStateStatus: 'CLEAN',
+  reviews: [{
+    id: `demo-review-${number}`,
+    author: DEMO_CONFIG.me,
+    state: 'APPROVED',
+    submittedAt: '2026-09-11T09:00:00Z',
+    bodyText: 'Looks good.',
+    body: 'Looks good.',
+    lastEditedAt: null,
+  }],
+  comments: [{ author: 'alice', createdAt: '2026-09-11T10:30:00Z', body: reply }],
+  commits: [],
+  threads: [],
+  checks: [],
+  reviewRequests: [],
+});
+
+/**
+ * Two other people's PRs the demo user approved, so the Others' PRs tab shows
+ * both ways an approval meets a reply: one only acknowledged it (unread), one
+ * asked something (brought back to Needs your review).
+ */
+const DEMO_REVIEWING: PrInput[] = [
+  reviewingPr(9001, 'Cache the project list between launches', 'Thanks for the review! Done, and confirmed locally.'),
+  reviewingPr(9002, 'Move font loading off the main thread', 'Thanks! Should the fallback font also be preloaded?'),
+];
+
 /**
  * Builds the demo board. Pass a `store` to keep the Discord state between
  * builds; without one, an in-memory store is opened and closed per call.
@@ -75,7 +116,7 @@ const loadFixture = (n: number): PrInput => {
 export function buildDemoBoard(store?: Store): Board {
   const scratch = store ?? openStore(':memory:');
   try {
-    return buildBoard(FIXTURES.map(loadFixture), DEMO_BRANCHES, scratch, DEMO_CONFIG, DEMO_NOW);
+    return buildBoard(FIXTURES.map(loadFixture), DEMO_BRANCHES, scratch, DEMO_CONFIG, DEMO_NOW, DEMO_REVIEWING);
   } finally {
     if (store === undefined) scratch.close();
   }
@@ -111,6 +152,27 @@ export async function serveDemo(port: number): Promise<void> {
     },
   );
 
+  // Stamped with the pinned clock like the Discord route; the real route stores
+  // the `asOf` the client sent, which the demo ignores.
+  app.post<{ Params: { owner: string; name: string; number: string } }>(
+    '/api/pr/:owner/:name/:number/seen',
+    async (request, reply) => {
+      const number = parsePrNumber(request.params.number);
+      if (number === null) {
+        return reply.code(400).send({ error: 'bad PR number' });
+      }
+      if (!isGithubName(request.params.owner) || !isGithubName(request.params.name)) {
+        return reply.code(400).send({ error: 'bad repo' });
+      }
+      store.setReviewSeenAt(
+        prKey(`${request.params.owner}/${request.params.name}`, number),
+        DEMO_NOW.toISOString(),
+      );
+      board = buildDemoBoard(store);
+      return reply.send({ ok: true });
+    },
+  );
+
   await app.listen({ port, host: '127.0.0.1' });
 }
 
@@ -120,6 +182,6 @@ const invokedDirectly = process.argv[1] !== undefined
 if (invokedDirectly) {
   const port = Number(process.env.PORT ?? 5174);
   await serveDemo(port);
-  console.log(`Demo board (${FIXTURES.length} captured PRs) on http://127.0.0.1:${port}`);
+  console.log(`Demo board (${FIXTURES.length} captured PRs, ${DEMO_REVIEWING.length} approved by you) on http://127.0.0.1:${port}`);
   console.log('No GitHub access, no notifications, no writes to your database.');
 }
