@@ -12,6 +12,9 @@ const DEBOUNCE_MS = 15 * 60 * 1000;
 export interface Store {
   getDiscordPostedAt(pr: string): string | null;
   setDiscordPostedAt(pr: string, at: string | null): void;
+  /** When the user marked an approved PR as seen; null if never. */
+  getReviewSeenAt(pr: string): string | null;
+  setReviewSeenAt(pr: string, at: string): void;
   getVerdict(reviewId: string, lastEditedAt: string | null): ClaudeVerdict | null;
   putVerdict(reviewId: string, lastEditedAt: string | null, v: ClaudeVerdict): void;
   /**
@@ -43,6 +46,7 @@ export function openStore(path: string, homeRepo?: string): Store {
   db.pragma('journal_mode = WAL');
   db.exec(`
     CREATE TABLE IF NOT EXISTS discord_v2 (pr_key TEXT PRIMARY KEY, posted_at TEXT);
+    CREATE TABLE IF NOT EXISTS review_seen (pr_key TEXT PRIMARY KEY, seen_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS verdicts (
       key TEXT PRIMARY KEY, payload TEXT NOT NULL
     );
@@ -67,6 +71,17 @@ export function openStore(path: string, homeRepo?: string): Store {
       db.prepare(
         `INSERT INTO discord_v2 (pr_key, posted_at) VALUES (?, ?)
          ON CONFLICT(pr_key) DO UPDATE SET posted_at = excluded.posted_at`,
+      ).run(pr, at);
+    },
+    getReviewSeenAt(pr) {
+      const row = db.prepare('SELECT seen_at FROM review_seen WHERE pr_key = ?').get(pr) as
+        | { seen_at: string } | undefined;
+      return row?.seen_at ?? null;
+    },
+    setReviewSeenAt(pr, at) {
+      db.prepare(
+        `INSERT INTO review_seen (pr_key, seen_at) VALUES (?, ?)
+         ON CONFLICT(pr_key) DO UPDATE SET seen_at = excluded.seen_at`,
       ).run(pr, at);
     },
     getVerdict(reviewId, lastEditedAt) {

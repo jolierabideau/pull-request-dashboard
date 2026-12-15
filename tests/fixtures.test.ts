@@ -25,4 +25,14 @@ describe('fixtures', () => {
     expect(head?.messageHeadline).toMatch(/Merge remote-tracking branch 'origin\/main'/);
     expect(head?.parentCount).toBe(2);
   });
+
+  it('pr-3105 is a reviewed PR with an approval and a CRLF quoted reply', () => {
+    const pr = loadFixture(3105);
+    expect(pr.number).toBe(3105);
+    expect(pr.author).toBe('imnasnainaec');
+    expect(pr.reviews.some((r) => r.author === 'jolierabideau' && r.state === 'APPROVED'))
+      .toBe(true);
+    expect(pr.comments.some((c) => c.author === pr.author && c.body.includes('\r\n> ')))
+      .toBe(true);
+  });
 });

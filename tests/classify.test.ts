@@ -19,12 +19,12 @@ const pr = (over: Partial<PrInput>): PrInput => ({
     authorLogin: 'jolierabideau', authorEmail: null,
     messageHeadline: 'PT-1: real work', parentCount: 1,
   }],
-  threads: [], checks: [], ...over,
+  threads: [], reviewRequests: [], checks: [], ...over,
 });
 
 const review = (over: Partial<ReviewInput>): ReviewInput => ({
   id: 'r1', author: 'katherinejensen00', state: 'COMMENTED',
-  submittedAt: '2026-09-05T00:00:00Z', bodyText: '', lastEditedAt: null, ...over,
+  submittedAt: '2026-09-05T00:00:00Z', body: '', bodyText: '', lastEditedAt: null, ...over,
 });
 
 const bucketOf = (input: PrInput, local = none) =>

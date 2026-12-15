@@ -27,6 +27,7 @@ style.textContent = `
   .card-head a:hover { text-decoration: underline; }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .repo { color: #8a867f; font-weight: 400; }
+  .new-reply { font-size: 12px; font-weight: 600; padding: 1px 6px; border: 1px solid currentColor; border-radius: 6px; }
   .age { color: #8a867f; font-variant-numeric: tabular-nums; }
   /* :focus-visible, not :focus-within, so a mouse click on the card's link or
      button does not swap in the long age. */

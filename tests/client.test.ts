@@ -141,13 +141,47 @@ describe('mapPullRequest — review threads', () => {
   it('maps who started the thread and who spoke last', () => {
     const pr = mapPullRequest(threadNode({ nodes: [{ author: { login: 'bob' } }] }));
     expect(pr.threads).toEqual([{
-      isResolved: false, startedBy: 'bob',
+      isResolved: false, startedBy: 'bob', startedAt: null, lastCommentBody: '',
       lastCommentAuthor: 'alice', lastCommentAt: '2026-09-08T00:00:00Z',
+      recentComments: [{ author: 'alice', createdAt: '2026-09-08T00:00:00Z', body: '' }],
     }]);
   });
 
   it('leaves the opener unknown when it is missing', () => {
     expect(mapPullRequest(threadNode(undefined)).threads[0]?.startedBy).toBeNull();
+  });
+
+  it('keeps the recent comments and takes the newest as the last', () => {
+    const pr = mapPullRequest({
+      ...baseNode,
+      reviewThreads: { nodes: [{
+        isResolved: false,
+        opener: { nodes: [{ createdAt: 'T1', author: { login: 'alice' } }] },
+        comments: { nodes: [
+          { createdAt: 'T1', body: 'Q?', author: { login: 'alice' } },
+          { createdAt: 'T2', body: 'Yes', author: { login: 'bob' } },
+        ] },
+      }] },
+    });
+    expect(pr.threads[0]).toMatchObject({
+      lastCommentAuthor: 'bob', lastCommentAt: 'T2', lastCommentBody: 'Yes',
+      recentComments: [
+        { author: 'alice', createdAt: 'T1', body: 'Q?' },
+        { author: 'bob', createdAt: 'T2', body: 'Yes' },
+      ],
+    });
+  });
+
+  it('dates a drafted comment by when it was published', () => {
+    const pr = mapPullRequest({
+      ...baseNode,
+      reviewThreads: { nodes: [{
+        isResolved: false,
+        opener: { nodes: [{ createdAt: 'T1', publishedAt: 'T3', author: { login: 'alice' } }] },
+        comments: { nodes: [{ createdAt: 'T1', publishedAt: 'T3', body: 'B', author: { login: 'alice' } }] },
+      }] },
+    });
+    expect(pr.threads[0]).toMatchObject({ startedAt: 'T3', lastCommentAt: 'T3' });
   });
 });
 
@@ -317,5 +351,80 @@ describe('fetchOpenPrs — search scope', () => {
   it('mixes orgs and repos in one query', async () => {
     expect(await searchedQuery({ ...cfg, orgs: ['paranext'], repos: ['sillsdev/fieldworks'] }))
       .toBe('org:paranext repo:sillsdev/fieldworks is:pr is:open author:jolierabideau sort:updated-desc');
+  });
+});
+
+describe('mapPullRequest — bodies and review requests', () => {
+  it('maps a comment body, defaulting a missing one to empty', () => {
+    const pr = mapPullRequest({
+      ...baseNode,
+      comments: { nodes: [
+        { createdAt: 'T', body: 'hi?', author: { login: 'a' } },
+        { createdAt: 'T', author: { login: 'a' } },
+      ] },
+    });
+    expect(pr.comments).toEqual([
+      { author: 'a', createdAt: 'T', body: 'hi?' },
+      { author: 'a', createdAt: 'T', body: '' },
+    ]);
+  });
+
+  it('maps a review body', () => {
+    const pr = mapPullRequest({
+      ...baseNode,
+      reviews: { nodes: [{
+        id: 'r', state: 'APPROVED', submittedAt: 'T', body: '**LGTM**',
+        bodyText: 'LGTM', author: { login: 'a' },
+      }] },
+    });
+    expect(pr.reviews[0]!.body).toBe('**LGTM**');
+  });
+
+  it('maps a thread start time and last comment body', () => {
+    const pr = mapPullRequest({
+      ...baseNode,
+      reviewThreads: { nodes: [
+        {
+          isResolved: false,
+          opener: { nodes: [{ createdAt: 'T1', author: { login: 'a' } }] },
+          comments: { nodes: [{ createdAt: 'T2', body: 'B', author: { login: 'b' } }] },
+        },
+        {
+          isResolved: false,
+          comments: { nodes: [{ createdAt: 'T2', body: 'B', author: { login: 'b' } }] },
+        },
+      ] },
+    });
+    expect(pr.threads[0]).toMatchObject({ startedAt: 'T1', lastCommentBody: 'B' });
+    expect(pr.threads[1]!.startedAt).toBeNull();
+  });
+
+  it('maps user review requests and drops team requests', () => {
+    const pr = mapPullRequest({
+      ...baseNode,
+      timelineItems: { nodes: [
+        { createdAt: 'T', actor: { login: 'alice' }, requestedReviewer: { login: 'me' } },
+        { createdAt: 'T', actor: null, requestedReviewer: { login: 'me' } },
+        { createdAt: 'T', actor: { login: 'alice' }, requestedReviewer: {} },
+      ] },
+    });
+    expect(pr.reviewRequests).toEqual([
+      { at: 'T', actor: 'alice', reviewer: 'me' },
+      { at: 'T', actor: null, reviewer: 'me' },
+    ]);
+  });
+
+  it('marks a withdrawn review request as removed', () => {
+    const pr = mapPullRequest({
+      ...baseNode,
+      timelineItems: { nodes: [
+        { __typename: 'ReviewRequestRemovedEvent', createdAt: 'T', actor: { login: 'alice' }, requestedReviewer: { login: 'me' } },
+      ] },
+    });
+    expect(pr.reviewRequests).toEqual([{ at: 'T', actor: 'alice', reviewer: 'me', removed: true }]);
+  });
+
+  it('defaults missing timeline items to no review requests', () => {
+    expect(mapPullRequest(baseNode).reviewRequests).toEqual([]);
   });
 });

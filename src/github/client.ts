@@ -23,12 +23,14 @@ export function mapPullRequest(node: GqlNode): PrInput {
       author: r.author?.login ?? 'unknown',
       state: r.state,
       submittedAt: r.submittedAt,
+      body: r.body ?? '',
       bodyText: r.bodyText ?? '',
       lastEditedAt: r.lastEditedAt ?? null,
     })),
     comments: (node.comments?.nodes ?? []).map((c: GqlNode) => ({
       author: c.author?.login ?? 'unknown',
       createdAt: c.createdAt,
+      body: c.body ?? '',
     })),
     commits: (node.commits?.nodes ?? []).map(({ commit }: GqlNode) => ({
       oid: commit.oid,
@@ -40,17 +42,36 @@ export function mapPullRequest(node: GqlNode): PrInput {
     })),
     threads: (node.reviewThreads?.nodes ?? [])
       .map((t: GqlNode) => {
-        const last = t.comments?.nodes?.[0];
+        // A comment drafted in a pending review is created when written but
+        // published when the review is submitted; only the latter is seen.
+        const recent = (t.comments?.nodes ?? []).map((c: GqlNode) => ({
+          author: c.author?.login ?? 'unknown',
+          createdAt: c.publishedAt ?? c.createdAt,
+          body: c.body ?? '',
+        }));
+        const last = recent.at(-1);
+        const opener = t.opener?.nodes?.[0];
         return last
           ? {
               isResolved: t.isResolved,
-              startedBy: t.opener?.nodes?.[0]?.author?.login ?? null,
-              lastCommentAuthor: last.author?.login ?? 'unknown',
+              startedBy: opener?.author?.login ?? null,
+              startedAt: opener?.publishedAt ?? opener?.createdAt ?? null,
+              lastCommentAuthor: last.author,
               lastCommentAt: last.createdAt,
+              lastCommentBody: last.body,
+              recentComments: recent,
             }
           : null;
       })
       .filter((t: unknown): t is NonNullable<typeof t> => t !== null),
+    reviewRequests: (node.timelineItems?.nodes ?? [])
+      .filter((e: GqlNode) => e.requestedReviewer?.login)
+      .map((e: GqlNode) => ({
+        at: e.createdAt,
+        actor: e.actor?.login ?? null,
+        reviewer: e.requestedReviewer.login,
+        ...(e.__typename === 'ReviewRequestRemovedEvent' ? { removed: true as const } : {}),
+      })),
     checks: mapChecks(node),
   };
 }

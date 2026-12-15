@@ -6,6 +6,7 @@ import type { ClaudeVerdict, ReviewInput } from '../src/types.js';
 const review: ReviewInput = {
   id: 'R_1', author: 'katherinejensen00', state: 'COMMENTED',
   submittedAt: '2026-09-08T22:06:03Z',
+  body: '',
   bodyText: 'Verdict: 2 blocking, 3 warnings. Fix the readDirection default.',
   lastEditedAt: null,
 };

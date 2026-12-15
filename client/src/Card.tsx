@@ -1,5 +1,5 @@
 import type { BoardItem } from './api';
-import { markPostedToDiscord } from './api';
+import { markPostedToDiscord, markSeen } from './api';
 import { ageAmount, ageTooltip, CHECK_LABEL } from './buckets';
 
 const DOT: Record<BoardItem['checkDot'], string> = {
@@ -17,15 +17,22 @@ const ago = (iso: string | null, now: number): string => {
   return `${n}${unit[0]}`;
 };
 
-export function Card({ item, now, onChange }: {
+export function Card({ item, now, seenAt, onChange }: {
   item: BoardItem;
   /** The board's `fetchedAt`, as epoch ms — the reference point for ages. */
   now: number;
+  /** What a Seen click stamps; see `seenAsOf`. */
+  seenAt: string | null;
   onChange: () => void;
 }) {
   const ageText = ageTooltip(item.ageEvent, item.displayTime, now);
   const post = async () => {
     await markPostedToDiscord(item.repo, item.number, true);
+    onChange();
+  };
+
+  const seen = async () => {
+    await markSeen(item.repo, item.number, seenAt ?? new Date(now).toISOString());
     onChange();
   };
 
@@ -48,6 +55,7 @@ export function Card({ item, now, onChange }: {
           {item.role === 'reviewer' && <span className="repo">by {item.author}{' '}</span>}
           #{item.number} {item.title}
         </a>
+        {item.afterApproval === 'unread' && <span className="new-reply">New reply</span>}
         {/* `title` alone reaches neither the keyboard nor most screen readers:
             the long form is read out, and shown while keyboard focus is in the
             card. The tooltip sits on the short form only, so it never repeats
@@ -74,6 +82,10 @@ export function Card({ item, now, onChange }: {
 
       {item.role === 'author' && (item.bucket === 'not-asked' || item.bucket === 'draft') && (
         <button type="button" onClick={post}>Mark as posted to Discord</button>
+      )}
+
+      {(item.afterApproval === 'unread' || item.afterApproval === 'request') && (
+        <button type="button" onClick={seen}>Seen, still approved</button>
       )}
     </li>
   );

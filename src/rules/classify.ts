@@ -188,5 +188,6 @@ function done(
     escalate: escalation?.reason ?? null,
     escalateReviewId: escalation?.reviewId ?? null,
     verdict: null,
+    afterApproval: null,
   };
 }

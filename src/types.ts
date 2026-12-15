@@ -17,11 +17,13 @@ export interface ReviewInput {
   author: string;
   state: ReviewState;
   submittedAt: string;
+  /** Markdown source; `bodyText` is the plain text the footer parser reads. */
+  body: string;
   bodyText: string;
   lastEditedAt: string | null;
 }
 
-export interface CommentInput { author: string; createdAt: string }
+export interface CommentInput { author: string; createdAt: string; body: string }
 
 export interface CommitInput {
   oid: string;
@@ -36,8 +38,25 @@ export interface ThreadInput {
   isResolved: boolean;
   /** Login of whoever wrote the thread's first comment; null when not known. */
   startedBy: string | null;
+  /** When the thread's first comment was published; null when not known. */
+  startedAt: string | null;
   lastCommentAuthor: string;
   lastCommentAt: string;
+  lastCommentBody: string;
+  /**
+   * The thread's newest comments, oldest first, ending with the last comment.
+   * When absent, only the last comment is known.
+   */
+  recentComments?: CommentInput[];
+}
+
+export interface ReviewRequestInput {
+  at: string;
+  /** Who asked; null when GitHub reports no actor. */
+  actor: string | null;
+  reviewer: string;
+  /** Set when this event withdrew the request rather than made it. */
+  removed?: true;
 }
 
 export interface CheckContext {
@@ -66,6 +85,7 @@ export interface PrInput {
   comments: CommentInput[];
   commits: CommitInput[];
   threads: ThreadInput[];
+  reviewRequests: ReviewRequestInput[];
   checks: CheckContext[];
 }
 
@@ -116,7 +136,16 @@ export interface Classification {
   /** Which review the escalation is about. Non-null exactly when escalate is. */
   escalateReviewId: string | null;
   verdict: ClaudeVerdict | null;
+  /**
+   * Set only on reviewing items whose latest verdict from the user is an
+   * approval: 'request' when something after it asks for the user again,
+   * 'unread' when the author only replied, 'clear' otherwise.
+   */
+  afterApproval: 'unread' | 'request' | 'clear' | null;
 }
+
+/** What the user has marked on a PR they are reviewing. */
+export interface ReviewLocalState { seenAt: string | null }
 
 export interface Config {
   /** Orgs whose repos are all searched. */

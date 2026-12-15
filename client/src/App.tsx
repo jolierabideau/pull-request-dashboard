@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type KeyboardEvent } from 'react';
 import { fetchBoard, type Board, type BoardItem } from './api';
 import {
-  BUCKET_LABEL, BUCKET_ORDER, EXPANDED, REVIEW_BUCKET_LABEL, REVIEW_BUCKET_ORDER, headlineText,
+  BUCKET_LABEL, BUCKET_ORDER, EXPANDED, REVIEW_BUCKET_LABEL, REVIEW_BUCKET_ORDER, bucketHeading, headlineText,
+  seenAsOf,
 } from './buckets';
 import { Card } from './Card';
 import { notificationPermission, showNewNotifications } from './notifications';
@@ -50,11 +51,12 @@ function NotificationControl() {
   );
 }
 
-function BucketSections({ order, labels, items, asOf, onChange }: {
+function BucketSections({ order, labels, items, asOf, seenAt, onChange }: {
   order: readonly string[];
   labels: Record<string, string>;
   items: BoardItem[];
   asOf: number;
+  seenAt: string | null;
   onChange: () => void;
 }) {
   return (
@@ -69,6 +71,7 @@ function BucketSections({ order, labels, items, asOf, onChange }: {
                 key={`${item.repo}#${item.number}`}
                 item={item}
                 now={asOf}
+                seenAt={seenAt}
                 onChange={onChange}
               />
             ))}
@@ -76,7 +79,7 @@ function BucketSections({ order, labels, items, asOf, onChange }: {
         );
         return (
           <section key={bucket}>
-            <h2>{labels[bucket]} ({inBucket.length})</h2>
+            <h2>{bucketHeading(labels[bucket] ?? bucket, inBucket)}</h2>
             {EXPANDED.has(bucket) ? cards : (
               <details>
                 <summary>
@@ -214,6 +217,7 @@ export function App() {
           labels={BUCKET_LABEL}
           items={board.items}
           asOf={asOf}
+          seenAt={seenAsOf(board)}
           onChange={() => void load()}
         />
 
@@ -253,6 +257,7 @@ export function App() {
             labels={REVIEW_BUCKET_LABEL}
             items={board.reviewing}
             asOf={asOf}
+            seenAt={seenAsOf(board)}
             onChange={() => void load()}
           />
         )}

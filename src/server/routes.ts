@@ -13,7 +13,7 @@ export function registerRoutes(
       return reply.send({
         items: [], reviewing: [], branches: [],
         yourCourtCount: 0, myCourtCount: 0, reviewCourtCount: 0,
-        fetchedAt: null, stale: true, error: 'no data yet — retrying',
+        fetchedAt: null, reviewingAsOf: null, stale: true, error: 'no data yet — retrying',
         notifications: [], epoch: '',
       });
     }
@@ -35,6 +35,29 @@ export function registerRoutes(
         prKey(`${owner}/${name}`, number),
         request.body?.posted === false ? null : new Date().toISOString(),
       );
+      await poller.refresh();
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.post<{ Params: { owner: string; name: string; number: string }; Body: { asOf?: unknown } }>(
+    '/api/pr/:owner/:name/:number/seen',
+    async (request, reply) => {
+      const { owner, name } = request.params;
+      const number = parsePrNumber(request.params.number);
+      if (number === null) {
+        return reply.code(400).send({ error: 'bad PR number' });
+      }
+      if (!isGithubName(owner) || !isGithubName(name)) {
+        return reply.code(400).send({ error: 'bad repo' });
+      }
+      const asOf = request.body?.asOf;
+      const at = typeof asOf === 'string' ? Date.parse(asOf) : NaN;
+      if (Number.isNaN(at) || at > Date.now()) {
+        return reply.code(400).send({ error: 'bad asOf' });
+      }
+      // Normalised to one ISO form; the classifier compares the instants.
+      store.setReviewSeenAt(prKey(`${owner}/${name}`, number), new Date(at).toISOString());
       await poller.refresh();
       return reply.send({ ok: true });
     },

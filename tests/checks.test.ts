@@ -8,7 +8,7 @@ const ctx = (conclusion: string | null, status = 'COMPLETED'): CheckContext =>
 const pr = (over: Partial<PrInput>): PrInput => ({
   repo: 'paranext/paranext-core', number: 1, title: 't', url: 'u', author: 'jolierabideau', updatedAt: '2026-09-10T00:00:00Z', isDraft: false, headOid: 'abc', baseRef: 'main',
   mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
-  reviews: [], comments: [], commits: [], threads: [], checks: [], ...over,
+  reviews: [], comments: [], commits: [], threads: [], reviewRequests: [], checks: [], ...over,
 });
 
 describe('hasFailingCheck', () => {

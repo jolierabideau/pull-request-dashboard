@@ -69,7 +69,7 @@ const pr = (over: Partial<PrInput>): PrInput => ({
     authorLogin: 'jolierabideau', authorEmail: null,
     messageHeadline: 'PT-1: work', parentCount: 1,
   }],
-  threads: [], checks: [], ...over,
+  threads: [], reviewRequests: [], checks: [], ...over,
 });
 
 describe('buildBoard', () => {
@@ -126,6 +126,14 @@ describe('buildBoard', () => {
   it('stamps the board with when it was built', () => {
     const board = buildBoard([], [], openStore(':memory:', HOME), cfg, NOW);
     expect(board.fetchedAt).toBe(NOW.toISOString());
+  });
+
+  it('dates the reviewing list to the build time unless told otherwise', () => {
+    const s = openStore(':memory:', HOME);
+    expect(buildBoard([], [], s, cfg, NOW).reviewingAsOf).toBe(NOW.toISOString());
+    expect(buildBoard([], [], s, cfg, NOW, [], '2026-09-11T11:59:00.000Z').reviewingAsOf)
+      .toBe('2026-09-11T11:59:00.000Z');
+    expect(buildBoard([], [], s, cfg, NOW, [], null).reviewingAsOf).toBeNull();
   });
 });
 
@@ -268,6 +276,7 @@ describe('notifications', () => {
     reviews: [{
       id: 'k1', author: 'katherinejensen00', state: 'COMMENTED',
       submittedAt: '2026-09-09T00:00:00Z', lastEditedAt: null,
+      body: '',
       bodyText: 'Reviewable status: all files reviewed, 1 unresolved discussion (waiting on jolierabideau).',
     }],
   });
@@ -278,10 +287,12 @@ describe('notifications', () => {
     reviews: [{
       id: 'k1', author: 'katherinejensen00', state: 'COMMENTED',
       submittedAt: '2026-09-09T00:00:00Z', lastEditedAt: null,
+      body: '',
       bodyText: 'Reviewable status: all files reviewed, 1 unresolved discussion (waiting on jolierabideau).',
     }, {
       id: 'm1', author: 'jolierabideau', state: 'COMMENTED',
       submittedAt: '2026-09-10T00:00:00Z', lastEditedAt: null,
+      body: '',
       bodyText: 'Reviewable status: all files reviewed, 1 unresolved discussion (waiting on katherinejensen00).',
     }],
   });
@@ -452,7 +463,7 @@ describe("Claude's verdict", () => {
   /** A COMMENTED review with no footer — the common escalation trigger. */
   const commented = {
     id: 'r1', author: 'katherinejensen00', state: 'COMMENTED' as const,
-    submittedAt: '2026-09-09T00:00:00Z', bodyText: 'Some thoughts.', lastEditedAt: null,
+    submittedAt: '2026-09-09T00:00:00Z', body: '', bodyText: 'Some thoughts.', lastEditedAt: null,
   };
 
   const verdict = (court: 'me' | 'reviewer') => ({
@@ -571,7 +582,7 @@ describe('reviewing PRs', () => {
   });
   const myReview = {
     id: 'm1', author: 'jolierabideau', state: 'COMMENTED' as const,
-    submittedAt: '2026-09-05T00:00:00Z', bodyText: '', lastEditedAt: null,
+    submittedAt: '2026-09-05T00:00:00Z', body: '', bodyText: '', lastEditedAt: null,
   };
   const needsYou = theirPr({ number: 10 });
   const waiting = theirPr({ number: 11, reviews: [myReview] });
@@ -587,6 +598,22 @@ describe('reviewing PRs', () => {
     ]);
     expect(board.reviewing.every((i) => i.role === 'reviewer' && i.author === ALICE)).toBe(true);
     expect(board.reviewing.every((i) => i.discordPostedAt === null)).toBe(true);
+  });
+
+  it('clears the new-reply marker once the PR was marked seen after the reply', () => {
+    const replied = theirPr({
+      number: 15,
+      reviews: [{ ...myReview, id: 'm3', state: 'APPROVED' }],
+      comments: [{ author: ALICE, createdAt: '2026-09-07T00:00:00Z', body: 'thanks' }],
+    });
+    const s = store();
+    const before = buildBoard([], [], s, cfg, NOW, [replied]);
+    expect(before.reviewing[0]?.bucket).toBe('review-approved');
+    expect(before.reviewing[0]?.afterApproval).toBe('unread');
+
+    s.setReviewSeenAt(prKey(HOME, 15), '2026-09-08T00:00:00.000Z');
+    const after = buildBoard([], [], s, cfg, NOW, [replied]);
+    expect(after.reviewing[0]?.afterApproval).toBe('clear');
   });
 
   it('counts the two courts separately and sums them for the headline', () => {
@@ -765,6 +792,60 @@ describe('reviewing PRs', () => {
     await poller.refresh();
     await poller.refresh();
     expect(poller.snapshot()?.error).toBeNull();
+  });
+
+  describe('reviewingAsOf', () => {
+    // The searches take a minute: anything posted during them may be missing.
+    const slowSearches = (end: string) => {
+      mockFetchOpenPrs.mockImplementation(async () => {
+        vi.setSystemTime(new Date(end));
+        return [];
+      });
+    };
+
+    it('is when the reviewing fetch started, no later than fetchedAt', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+        slowSearches('2026-09-11T12:01:00Z');
+        const poller = createPoller(cfg, store());
+        await poller.refresh();
+
+        const board = poller.snapshot();
+        expect(board?.reviewingAsOf).toBe('2026-09-11T12:00:00.000Z');
+        expect(board?.fetchedAt).toBe('2026-09-11T12:01:00.000Z');
+        expect(Date.parse(board!.reviewingAsOf!)).toBeLessThanOrEqual(Date.parse(board!.fetchedAt!));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the earlier start time when a later reviewing search fails', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date('2026-09-11T12:00:00Z'));
+        mockFetchReviewingPrs.mockResolvedValueOnce([needsYou]);
+        const poller = createPoller(cfg, store());
+        await poller.refresh();
+
+        vi.setSystemTime(new Date('2026-09-11T13:00:00Z'));
+        mockFetchReviewingPrs.mockRejectedValueOnce(new Error('boom'));
+        await poller.refresh();
+
+        const board = poller.snapshot();
+        expect(board?.fetchedAt).toBe('2026-09-11T13:00:00.000Z');
+        expect(board?.reviewingAsOf).toBe('2026-09-11T12:00:00.000Z');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('is null while no reviewing search has succeeded', async () => {
+      mockFetchReviewingPrs.mockRejectedValueOnce(new Error('boom'));
+      const poller = createPoller(cfg, store());
+      await poller.refresh();
+      expect(poller.snapshot()?.reviewingAsOf).toBeNull();
+    });
   });
 });
 
