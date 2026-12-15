@@ -129,7 +129,16 @@ export interface Classification {
   /** Which review the escalation is about. Non-null exactly when escalate is. */
   escalateReviewId: string | null;
   verdict: ClaudeVerdict | null;
+  /**
+   * Set only on reviewing items whose latest verdict from the user is an
+   * approval: 'request' when something after it asks for the user again,
+   * 'unread' when the author only replied, 'clear' otherwise.
+   */
+  afterApproval: 'unread' | 'request' | 'clear' | null;
 }
+
+/** What the user has marked on a PR they are reviewing. */
+export interface ReviewLocalState { seenAt: string | null }
 
 export interface Config {
   /** Orgs whose repos are all searched. */
