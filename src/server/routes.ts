@@ -39,4 +39,27 @@ export function registerRoutes(
       return reply.send({ ok: true });
     },
   );
+
+  app.post<{ Params: { owner: string; name: string; number: string }; Body: { asOf?: unknown } }>(
+    '/api/pr/:owner/:name/:number/seen',
+    async (request, reply) => {
+      const { owner, name } = request.params;
+      const number = parsePrNumber(request.params.number);
+      if (number === null) {
+        return reply.code(400).send({ error: 'bad PR number' });
+      }
+      if (!isGithubName(owner) || !isGithubName(name)) {
+        return reply.code(400).send({ error: 'bad repo' });
+      }
+      const asOf = request.body?.asOf;
+      const at = typeof asOf === 'string' ? Date.parse(asOf) : NaN;
+      if (Number.isNaN(at) || at > Date.now()) {
+        return reply.code(400).send({ error: 'bad asOf' });
+      }
+      // Normalised, because the classifier compares timestamps as ISO strings.
+      store.setReviewSeenAt(prKey(`${owner}/${name}`, number), new Date(at).toISOString());
+      await poller.refresh();
+      return reply.send({ ok: true });
+    },
+  );
 }

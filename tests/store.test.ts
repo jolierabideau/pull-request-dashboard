@@ -29,6 +29,25 @@ describe('discord timestamps', () => {
   });
 });
 
+describe('review seen times', () => {
+  it('is null before one is set', () => {
+    expect(store().getReviewSeenAt(K)).toBeNull();
+  });
+
+  it('round-trips a seen time', () => {
+    const s = store();
+    s.setReviewSeenAt(K, '2026-12-15T10:00:00.000Z');
+    expect(s.getReviewSeenAt(K)).toBe('2026-12-15T10:00:00.000Z');
+  });
+
+  it('overwrites an earlier seen time', () => {
+    const s = store();
+    s.setReviewSeenAt(K, '2026-12-15T10:00:00.000Z');
+    s.setReviewSeenAt(K, '2026-12-16T10:00:00.000Z');
+    expect(s.getReviewSeenAt(K)).toBe('2026-12-16T10:00:00.000Z');
+  });
+});
+
 describe('verdict cache', () => {
   const verdict = {
     court: 'me' as const, blockingCount: 1,

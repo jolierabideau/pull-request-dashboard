@@ -592,6 +592,22 @@ describe('reviewing PRs', () => {
     expect(board.reviewing.every((i) => i.discordPostedAt === null)).toBe(true);
   });
 
+  it('clears the new-reply marker once the PR was marked seen after the reply', () => {
+    const replied = theirPr({
+      number: 15,
+      reviews: [{ ...myReview, id: 'm3', state: 'APPROVED' }],
+      comments: [{ author: ALICE, createdAt: '2026-09-07T00:00:00Z', body: 'thanks' }],
+    });
+    const s = store();
+    const before = buildBoard([], [], s, cfg, NOW, [replied]);
+    expect(before.reviewing[0]?.bucket).toBe('review-approved');
+    expect(before.reviewing[0]?.afterApproval).toBe('unread');
+
+    s.setReviewSeenAt(prKey(HOME, 15), '2026-09-08T00:00:00.000Z');
+    const after = buildBoard([], [], s, cfg, NOW, [replied]);
+    expect(after.reviewing[0]?.afterApproval).toBe('clear');
+  });
+
   it('counts the two courts separately and sums them for the headline', () => {
     const board = buildBoard(
       [pr({ number: 1, mergeStateStatus: 'DIRTY' }), pr({ number: 2 })],

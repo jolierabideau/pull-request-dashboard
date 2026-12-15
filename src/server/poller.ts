@@ -136,7 +136,9 @@ export function buildBoard(
   const reviewing: BoardItem[] = reviewingPrs
     .filter((pr) => !mine.has(prKey(pr.repo, pr.number)))
     .map((pr) => ({
-      ...classifyReviewing(pr, cfg, now),
+      ...classifyReviewing(pr, cfg, now, {
+        seenAt: store.getReviewSeenAt(prKey(pr.repo, pr.number)),
+      }),
       ...boardFields(pr, 'reviewer'),
       discordPostedAt: null,
     }));
